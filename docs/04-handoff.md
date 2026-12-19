@@ -1,0 +1,80 @@
+# 交接说明
+
+给下一个会话（code 模式）的第一屏。读完这一页就能开工。
+
+**先读 `docs/05-rules.md`。** 2026-12-19 立的硬规矩：能离开电脑独立运行之前不建托管仓库、不随意 commit（每次 commit 前子代理审查 + 全量隐私检查，推送前合并多次 commit）。
+
+## 一句话状态
+
+**M0 在雷电模拟器（x86_64）上达成**（`docs/milestones/M0-x64.md`）。**M1 已在真机上跑通（2026-12-19）**：华为 BRE-AL80（Android 12，arm64-v8a）装上 448.3 MB 的 debug APK（自带 arm64 rootfs + PRoot + Node + Hana server + GeckoView），首次解压 → PRoot → server → `/mobile/` → 登录 → DeepSeek Flash 一次真实往返（「1+1 equals 2.」；消息由 PC 上的 `bundle/cli.js` 经 adb forward 发到手机服务，手机页面同步显示问答），屏幕与日志证据在 `docs/milestones/M1-shell.md` 的 12-19 节与 `_lab/phone_final.png`。
+
+12-06 的 `ptrace(TRACEME): Permission denied` 已查清：雷电 9 内核对 uid ≥ 10000（应用 uid 区间）的进程一律拒绝 `PTRACE_TRACEME`（9999 行，10000 及以上不行；SELinux/seccomp/caps 均无关），真机 app 进程里 TRACEME 正常。所以 PRoot 验证只能在真机上做，雷电不能再用来跑引擎。
+
+12-19 下午又做了：前台服务（`HanaEngineService`，HOME 后 30 秒仍在线）；把 base tar 里两条硬链接展开成普通文件（Android 12 的 toybox tar 在 app 里建不了硬链接）；fresh install 重测（37 秒到 server-info）。剩下的：`bubblewrap` 用不了（手机内核 `unshare(CLONE_NEWUSER)` 返回 EINVAL，没开 user namespaces）、`node-pty` 未编、聊天输入框的 `input tap` 不聚焦（已定为前端问题）。真机 adb 路径 `C:\Android\sdk\platform-tools\adb.exe`（不在 PATH）。
+
+## 目录
+
+```text
+D:\project\software\hana-go\          容器，不是仓库
+  hana-go.code-workspace              多仓库工作区
+  _lab\                               实验产物（不入库）：截图、deb、rootfs、prootx.c、clean_payload.py
+  _lab\arm64\                         arm64 原料与脚本：build_rootfs_arm64.py、hana-server（arm64 node_modules）
+  _lab\ptraceprobe\                    ptrace 探针 APK（真机测 TRACEME）
+  hana-go-core\                       仓库 #1（本仓库）：文档
+  hana-go-app\                        仓库 #2：Kotlin 壳（无远端）
+```
+
+参考副本：`D:\Hanako-workspace\dsh-go`（dsh-go 的 sparse clone，目前只有根文件，sparse 未展开）。它是只读参考，不要在它里面开发。
+
+## 已确认的事实
+
+- dsh-go 用 Flutter + Kotlin，引擎跑在 PRoot Ubuntu 24.04 里，通过 `127.0.0.1:3080` 与 App 通信。
+- Hana server 是独立 Node 进程（Hono + ws），本机 LAN 模式监听 `0.0.0.0:42527`。
+- Hana 的 `/mobile/` PWA 可用，本机实测 200。
+- Hana 要求 Node `>=24.12 <25`。
+- 原生模块 6 处：jieba / anydoc / sharp / pi-coding-agent 包内件 / better-sqlite3 / node-pty。前四个（含 better-sqlite3 预编译）有 linux-arm64 预编译；node-pty 无（未编）。
+- dsh-go AGPL-3.0；Hana Apache-2.0。
+- 本机无 Docker、无 WSL。
+- GeckoView 143（x86_64）可加载 PWA；161 需要 compileSdk 36，目前做不了（AGP 8.7.3 上限 35）。
+- 雷电 9 的 App 侧：targetSdk 28，jniLibs 开 `useLegacyPackaging`，proot 伪装成 `libproot.so` 放 jniLibs，wrapper 是自编的 `libprootx.so`（`tools/prootx.c`）。
+- 雷电 9 内核对 uid ≥ 10000 的进程拒绝 `PTRACE_TRACEME`（实测边界 9999 → 10000）；真机（BRE-AL80，Android 12，untrusted_app_27，Seccomp 2）TRACEME ok。
+- 真机产物：GeckoView `geckoview-arm64-v8a:143.0.20250908174027`，`ndk.abiFilters += "arm64-v8a"`；arm64 PRoot = Termux 5.1.107.105 aarch64；arm64 hana-server = 同一 1.5.118-beta + `npm ci --os=linux --cpu=arm64 --libc=glibc` + better-sqlite3 `node-v137-linux-arm64` 预编译；node-pty 未编。
+- 手机 rootfs 的 `/root/.hanako` 里已送入本机的 models.json / provider-catalog.json / model-catalog current.json，`agents/hanako/config.yaml` 的 `models.chat` 设为 deepseek / deepseek-flash；local-user-auth.json 用测试密码 `hana-go`（同 M0，仅该手机容器）。
+
+## 未验证 / 已知缺口（当作假设）
+
+- 后台存活：前台服务已做，按 HOME 30 秒仍在线；息屏长时间、系统省电策略未测。
+- `node-pty` 1.1.0 没有 linux 预编译；x64 与 arm64 都没编（启动不受影响）。
+- `bubblewrap`：真机内核未开 user namespaces（`unshare(CLONE_NEWUSER)` = EINVAL），装了也用不了；agent 的 exec_command 类工具会失败。
+- 聊天输入框：`adb shell input tap` 点它不聚焦（前端 PWA 的问题，登录页输入框可以）；真手指未试。
+- arm64 下除聊天外的能力（工具、卡片、文件）没回归过。
+- 首次启动通知权限要手动允许（Android 12 EMUI 弹框）。
+
+## 下一步（按顺序）
+
+0. ~~最小壳（12-05）~~、~~PRoot 进壳 + arm64 真机（12-19）~~、~~前台服务（12-19 下午）~~ 已完成。
+1. 息屏长时间 / 省电策略下的存活；首次解压进度提示。
+2. node-pty（arm64）编译；bubblewrap 已确认用不了，只能等前端/服务端换沙盒实现。
+3. arm64 下除聊天外的能力回归（工具、卡片、文件）。
+4. （前端）聊天输入框点入不聚焦。
+
+## 环境
+
+- 系统：Windows 10.0.26200，pwsh 7.6
+- 工作目录：`D:\project\software\hana-go`
+- adb：`C:\Android\sdk\platform-tools\adb.exe`（不在 PATH）
+- 真机：`BRE-AL80`，Android 12，arm64-v8a，1224x2700（override 1020x2250）。**现在的主验证设备。**
+- 雷电模拟器 9：Android 9 / x86_64。只能用来测 GeckoView 壳（PRoot 被内核准封，见 M1-shell 12-19 节）。
+- GitHub 凭据：工作区外本地 secrets 目录里的 `github_token.txt`（账号 ji-or-ji）
+- GitHub 访问需走本机 FastGithub，curl 已配置 `--ssl-no-revoke`；`web_fetch` 读不了 GitHub，用 `curl`
+- GitHub 组织：**尚未创建**（规矩不允许现在建）
+
+## 别做的事
+
+- 不要先改 Flutter 前端。引擎没跑通之前，前端改动全是猜测。
+- **不要 fork dsh-go 的 Flutter App**（ADR-0008）。只借它的 runtime 资产与思路，壳自己写。
+- **不要在能独立运行之前推云端。** 不建 GitHub 组织、不建远端、不写 CI（ADR-0009）。
+- 不要把 `node_modules` 或 `rootfs.payload` 提交进仓库（都已 gitignore）。产物走 Release 或 CI artifact。
+- 不要给手机端承诺「完整」。M1 只保证能聊天、能看文件。
+- 不要在 dsh-go 参考副本里直接开发，它是上游只读镜像。
+- 不要把本机 `models.json` 里的明文密钥提交进仓库或写进脚本。

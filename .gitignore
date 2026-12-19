@@ -1,0 +1,39 @@
+# Hana Go workspace
+# 多仓库并列打开：容器目录不是仓库，各子目录各自独立。
+
+node_modules/
+dist/
+dist-server/
+build/
+out/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+
+# Hana 引擎产物（体积大，不入库）
+*.tar.gz
+*.zip
+artifacts/
+runtime-out/
+
+# Flutter / Dart
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+
+# Android
+*.apk
+*.aab
+*.jks
+*.keystore
+local.properties
+.gradle/
+
+# 本地临时
+tmp/
+.tmp/
