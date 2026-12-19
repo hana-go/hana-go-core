@@ -129,3 +129,19 @@
   - VM 的冷启动走 `_lab\vm\boot_bliss.ps1`（GRUB 里给 PC-Mode 项行尾追加 ` nomodeset HWACCEL=0`；有效因子未拆解）或快照 `m1-x64-onboarded-20261219`；GRUB 持久化待做（guest 无 root）。
 - 理由：雷电 9 的 ptrace 拒绝验证过的路径都绕不开；手机线极易掉；VM 可快照、可多开、WebView 是新 Chromium；实测 x86_64 上 PRoot 可用、全链路通。
 - 代价：VMSVGA 下需要 GRUB 编辑（尚未持久化）；分辨率 1024×768 软件渲染、速度约 2 分钟起引擎；屏幕会休眠要唤醒；x86_64 构建切换目前要手改 `build.gradle.kts` 两行和换 payload。
+
+## ADR-0014 版本号语义：语义化版本 + HanaAgent 内核版本后缀
+
+- 状态：已定（2026-12-19）
+- 结论：
+  - 版本串格式：`<自己 x.y.z>-<代号>-<HanaAgent 适配版本>`；稳定版无代号时写 `<自己 x.y.z>-<HanaAgent 适配版本>`。
+    - 例：`0.2.0-alpha-1.5.118-beta`（首个先行版）、`0.2.0-beta-1.5.118-beta`、`1.0.0-1.5.118-beta`、`1.0.1-1.5.118-beta`。
+  - 自己 x.y.z：遵循语义化版本。major = 破坏性变更（数据/协议不兼容、必须迁移或重装）；minor = 新功能（新的可展示能力）；patch = 修复与小改。
+  - 代号：`alpha`（早期先行，给少数人试）/ `beta`（对外测试）/ `rc`（候选）；稳定版不写代号。
+  - HanaAgent 适配版本 = 本版随包/适配的 Hana server（内核）版本，照 `server-info.json` 的 `version` 原文写（如 `1.5.118-beta`，带它自己的后缀）。
+  - Android `versionName` 就是这个字符串；`versionCode` 另用一个单调递增整数，与版本串分开维护，每次发布 +1。
+  - Git tag = `v` + 版本串（如 `v0.2.0-alpha-1.5.118-beta`）；alpha/beta/rc 在 GitHub 上标 prerelease。
+  - 旧版本 `v0.1.0-m1` 保留不动（旧命名，不追溯重命名）。
+- 理由：单看 app 的 0.1/0.2 不知道它适配的是哪一版 Hana 引擎；引擎跟上游高频更新，把适配版本钉在版本串里，安装包、日志、issue 里一眼能对上。
+- 代价：版本串变长；引擎升级后发新版要记得同步后缀（如引擎升到 1.6.x，app 即使无功能改动也要 patch 一位）。
+
