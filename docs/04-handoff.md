@@ -37,6 +37,14 @@
 
 **季决定（19:03）：先停下 1:1 复刻界面，转去做「初始化」（M1 遗留：全新安装的初始密码 / 模型配置，原打算放新外壳做）；保存工作后新开会话继续。** 下一步建议：先读 `docs/04-handoff.md` 本段 + `docs/06-surfaces.md`「S2 实施记录」，初始化定义看 `04-handoff.md` 前面 M1 验收第 1 条与 `milestones/M1-shell.md`。
 
+12-19 19:10–19:30：**初始化定案 + 骨架落地（ADR-0012，`docs/design/onboarding.md`）**。方案：前端接管（壳 = 桌面客户端的位置），状态归壳，loopback token 鉴权（不再是密码/cookie）。真机还没验证（BRE-AL80 没插线）。
+
+- 鉴权：`HanaClient(baseUrl, token)` 去掉 password login / cookie 持久化，REST 一律 `Authorization: Bearer <token>`；卡片 WebView 靠 `POST /api/web-auth/login {credential: token}` 换 `hana_session` cookie。`ChatController` 的 `Phase.Login` 退役（改 `Failed` + 重试），`ChatUi` 删登录页、「网页版」入口暂时隐去（无密码后 `/mobile/` 登录页走不通）。
+- 流程：`InitFlow`（`InitUi.kt`）+ `InitPrefs`（`welcome_seen` / `pending_welcome` / `setup_step` / `key_skipped` / `theme_mode`）；`EngineHost` 新增 `phase`（INSTALLING/STARTING/READY/ERROR）、`installProgress`、`freshInstall`；`RuntimeInstaller` 加了拷贝 + tar 解包进度（gzip ISIZE 估算）。页面：欢迎（仅全新安装）→ 外观（新暖纸/青夜/跟随系统，`HanaTheme` 改 state 驱动）→ 身份（称呼/助手名/记忆 + locale）→ 接模型（预设 + 自定义 → test → fetch-models → 写 agent config / preferences models）→ 等待/收尾（`POST /api/preferences/setup-complete`）。
+- 门禁（InitFlow 内）：`setupComplete` 在 `preferences.json` → 首页；断点 `setup_step` → 回那页；没完成没断点 → 有 `models.chat` 就补记完成（旧安装升级即走这条）→ 首页，没有 → 接模型页。新装首次解压时 `pendingWelcome` 置位，欢迎页只出现一次。
+- 验证：`compileDebugKotlin` 与 `testDebugUnitTest` 通过（JDK17，`JAVA_HOME=D:\path\Java\JDK17`）。**未做真机验证**：token 能否读到、`web-auth/login {credential}` 能否换 cookie、`PUT /api/agents/:id/config` / `providers/test` / `fetch-models` / `setup-complete` 的实际响应、全新安装全流程。`HanaClientLiveTest` 改读 `HANA_LIVE_TOKEN`（旧密码方式删了）。
+- S2 卡片内容空白的诊断 APK 改动还在（未提交的 `SurfaceUi` 诊断日志那笔已在 `2d75919`）；这条尾巴仍在队列里。
+
 ## 目录
 
 ```text

@@ -104,3 +104,16 @@
 - 理由：插件与卡片的 UI 是服务器产出的 HTML 表面（iframe + postMessage + 作用域 cookie），全用原生重画等于重写插件运行时并让插件作者改代码；整页 Web（M1）又保不住原生手势与手感。只重画宿主骨架，生态照旧。
 - 代价：宿主要自己实现一份表面桥（卡片 resize/ping、插件 SDK 若干能力）；渲染内核与池化策略要实测；多容器带来更多生命周期分支。
 - 复议条件：表面容器在真机上的性能或输入体验不可接受，或桥接成本失控。
+
+## ADR-0012 初始化：前端接管，页面与状态归壳（对齐桌面端）
+
+- 状态：已定（2026-12-19）
+- 结论：
+  - 首次启动流程（欢迎 → 外观 → 身份 → 接模型 → 等待）是壳里的原生 Compose 状态机（`InitGate`/`InitPrefs` + 页面），页面、顺序、完成判定全在 `hana-go-app`。不拼网页 onboarding 页面，不走 `/api/web-auth` 密码登录。
+  - 鉴权按桌面客户端同一模式：壳读 `/root/.hanako/server-info.json` 的 loopback token，REST 带 `Authorization: Bearer <token>`；卡片 WebView 需要的会话 cookie 用 `POST /api/web-auth/login {credential:<token>}` 换取（桌面端同一条路）。本地账户密码与 cookie 持久化从原生壳退役。
+  - 首启判定 = 壳的旗标（`welcome_seen` / `setup_step` / `key_skipped`）+ 引擎事实（运行环境阶段与进度、`user/preferences.json` 的 `setupComplete`、有没有可用模型）。完成时 `POST /api/preferences/setup-complete` 并清 `setup_step`。
+  - 与桌面端对齐的写入：身份 `PUT /api/agents/:id/config {user.name, agent.name, memory.enabled}`（顺带 `locale` 取设备语言）；模型 `POST /api/providers/test` → `POST /api/providers/fetch-models` → agent config 的 `api.provider`、`providers.<name>{base_url,api_key,api,models}`、`models.chat{id,provider}` → `PUT /api/preferences/models` 的 `utility`/`utility_large`。省略桌面端的独立 Locale、Workspace、Tutorial 页（locale 随身份写，工作区用引擎首启默认，无教程）。
+  - 流程细节见 `docs/design/onboarding.md`。
+- 理由：桌面端就是「前端客户端 + 本机引擎」的关系（桌面主进程把 server token 交给渲染进程，onboarding 是自家的六步向导，`setupComplete` 只是完成事实）；dsh-go 也把首启状态放在 App 自己手里。以网页 onboarding 的步骤和接口为骨架，会让壳被网页端牵着走，还多出密码这一层并不需要的门。
+- 代价：状态有两处（壳的 SharedPreferences + 引擎 preferences.json），需按门禁规则明确优先级；卡片等 Web 表面要换一次 cookie；旧登录页/cookie 代码退役；外观页引入浅/深色切换。
+
