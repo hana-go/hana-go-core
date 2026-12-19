@@ -63,7 +63,7 @@ ADR-0008 选 GeckoView 的理由是系统 WebView 版本不可控（雷电 9 里
 - 卡片页：纯内联 HTML/SVG，脚本是 ES5 级别（高度上报），老 WebView 大概率也吃。
 - 插件页：可能是 Vite 构建产物（ES module、`modulepreload`），系统 WebView 旧版会崩。
 
-待测：GeckoView 同一 `GeckoRuntime` 下多 `GeckoSession` 的内存与创建开销 vs 系统 WebView。倾向：全部表面统一用 GeckoView（与整页同一内核，少一套兼容问题）；若多实例成本不可接受再评估「表面用系统 WebView + 对插件页做兼容下界」，但走这条路要先按 ADR-0008 复议（系统 WebView 版本不可控那条理由还在）。
+已测（见下「S0 实测」）：GeckoView 同一 `GeckoRuntime` 下多 `GeckoSession` 的内存与创建开销 vs 系统 WebView。倾向：全部表面统一用 GeckoView（与整页同一内核，少一套兼容问题）；若多实例成本不可接受再评估「表面用系统 WebView + 对插件页做兼容下界」，但走这条路要先按 ADR-0008 复议（系统 WebView 版本不可控那条理由还在）。
 
 ### 2. 桥接（宿主侧）
 
@@ -101,7 +101,7 @@ RemoteViews/Glance 只支持有限的布局与点击，不能跑卡片 HTML。�
 
 ## 分步实施
 
-- **S0 勘察与试验**：bridge 能力清单已入附录；手机实测 `POST /api/web-auth/login` → `PUT/GET /api/cards/:id` 已通过（1.5.118 结果见「实测差异」）。剩：通读 1.5.118 卡片文档的四段 host script；三项真机内核试验（GeckoView 多 Session 内存、WebView 带 cookie 访问 127.0.0.1 动态端口、加载一张真卡片）。
+- **S0 勘察与试验**：bridge 能力清单已入附录；手机实测 `POST /api/web-auth/login` → `PUT/GET /api/cards/:id` 已通过（1.5.118 结果见「实测差异」）。四段 host script 已通读（2026-12-19，见附二）。三项真机内核试验已做（见「S0 实测」）——**S0 完成，可进 S1**。
 - **S1 原生骨架**：会话列表、会话数据（REST + WS）、消息流（文本 / 流式 / 思考折叠 / 工具折叠）、输入框、审批条（原生）。验收：用原生界面完成一轮带工具调用的对话。
 - **S2 表面容器 v1**：`SurfaceHost` + `WebSurface`；时间线里 show_card 渲染为 InlineCard（先 PUT 再 GET，处理 1.5.118 实测消息集，见「实测差异」）；点开为 FullSurface；插件 page / widget / 设置 tab 走同一容器，桥接最小集（ready / ui.resize / toast.show / resources.open / api.fetch）。验收：`show_card` 可交互；插件 tab 能用。
 - **S3 池化与生命周期**：表面复用、并发上限、有状态卡片的保活策略；滚动不重建整表。验收：长会话滚动不卡，CPU/内存可接受。
@@ -121,12 +121,42 @@ RemoteViews/Glance 只支持有限的布局与点击，不能跑卡片 HTML。�
 
 ## 待验证 / 风险
 
-- 渲染内核：GeckoView 多 Session vs 系统 WebView 兼容（见要点 1）。
-- 卡片状态只在 DOM：回收即丢；池化策略是 S3 的硬骨头。
+- 渲染内核：GeckoView 多 Session 内存已测（见「S0 实测」）；真卡片只在系统 WebView 上验过，GeckoView 侧加载卡片未测。内存同量级，倾向仍为 GeckoView。
+- 卡片状态只在 DOM：回收即丢；池化策略是 S3 的硬骨头。（附二：1.5.118 有 `hana.card-state-snapshot(-request)` 拿本地层状态，可作为克隆/回收前快照的抓手。）
 - 插件 SDK 桥的能力清单已核（见附录）；剩宿主侧实现与真机实测。
 - 系统悬浮窗权限、EMUI 白名单、输入法焦点。
-- 内存：每 Web 实例 30 到 60 MB，8 GB 手机上同时开 2 到 3 个表面要实测。
+- 内存：S0 实测（见下）——GeckoView 1 会话 170 MB（含固定底座 ~130 MB），5 会话 250 MB；系统 WebView 1 页 app 83 + sandbox 122 ≈ 205 MB。表面上限数（S3）到时按这个再定。
 - 卡片 GET 在 LRU 空时 404：渲染前必须先 PUT（桌面渲染器也是这么做的）。
+
+## S0 实测：三项真机内核试验（2026-12-19 17:12–17:18）
+
+探针 app `_lab/surfprobe`（com.hanago.surfprobe，Java，GeckoView 143 arm64 + 系统 WebView），设备 BRE-AL80 / Android 12。数据来自 logcat tag=surfprobe 与 `dumpsys meminfo`；Web 侧日志存 `_lab/surfprobe_web_log.txt`。
+
+### 1. GeckoView 多 Session 内存
+
+同一 `GeckoRuntime`，每个 Session 一个 420×160 的 GeckoView，各加载一张 `data:text/html` 小页；PSS 用 `ActivityManager.getProcessMemoryInfo` 对包名下全部进程求和。
+
+- runtime 创建前：30 MB
+- 1 Session：170 MB（主 30、:tab 34、:crashhelper 33、:gpu 71）
+- 3 Session：247–250 MB（主 30、:tab 35 + 81–84、:crashhelper 33、:gpu 66–67）
+- 5 Session：250 MB（与 3 Session 几乎相同；第 4、5 会话没再开新内容进程）
+
+观察：GeckoView 143 默认不是每会话一个内容进程（5 个 Session 只看到 2 个 `:tab*` 进程，同源 data 页共享），增量到 3 Session 约 +40 MB/会话封顶。`:crashhelper` 33 MB 与 `:gpu` ~67 MB 是固定底座。基线 170 MB，5 个表面 250 MB。
+
+### 2. 系统 WebView 带 cookie 打 127.0.0.1 动态端口
+
+- UA：`Mozilla/5.0 (Linux; Android 12; BRE-AL80 …; wv) … Chrome/114.0.5735.196 Mobile Safari/537.36`。
+- JS 能力：`Object.hasOwn`、`[].findLast`、`[].at`、`''.replaceAll`、`structuredClone`、`ResizeObserver` 全是 function；`document.cookie.length = 0`（hana_session 是 HttpOnly，符合预期）。
+- 流程：HttpURLConnection `POST /api/web-auth/login`（手机容器的 Local User 测试口令，即 M1-shell 里那个）→ 200，Set-Cookie 两个（hana_session、hana_device）；`CookieManager.setCookie("http://127.0.0.1:20143/", …)` 后 WebView 加载 `/api/cards/probe_surf_1` 成功（见第 3 条）。
+- 内存：WebView 渲染在 `com.huawei.webview:sandboxed_process0:…`（webview_zygote 的子进程，**不进 `dumpsys meminfo <包名>`**，要按 pid 查）。app 进程 83 MB + sandbox 进程 122 MB ≈ 205 MB（先开过 `/mobile/` 再换 host 页）。与 GeckoView 同量级。
+
+### 3. 加载一张真卡片（WebView host 页 + iframe）
+
+- `PUT /api/cards/probe_surf_1` → 200（contractVersion 1.0，sourceVersion sha256）；`GET /api/cards/probe_surf_1` → 200，77,468 B（代码片段比 `probe_20261219` 那份 83,913 B 短，所以小），含 card-action-bridge。
+- 宿主页用 `loadDataWithBaseURL(BASE + "/")` 写一段 HTML：监听 `message`，`<iframe src=/api/cards/probe_surf_1>`。回来的消息依次是：`card:sizing-mode-request` → （答 `card:sizing-mode` mode=content）→ `card:request` state.get → （答 `card:response` ok）→ `hana.card-resize` `{height:256,width:0}` → （宿主改 iframe 高 256px）→ 宿主发 `hana.card-action` describe_elements 得 `hana.card-action-result`（interactiveElementsStatus=available，button 带 dataAttributes.invoke=b1、elementId=el_1）→ 宿主发 `hana.card-state-snapshot-request` 得 `hana.card-state-snapshot` `{state:{}}`。
+- 小坑：首次 resize 报的 `width` 是 0（iframe 初始布局未定），宿主不能拿它当有效宽度。
+
+结论：WebView 114 能把真卡片和 message 桥跑通；GeckoView 与系统 WebView 内存同量级（1 页均 ~170–205 MB，Gecko 5 表面 ~250 MB），渲染内核仍按原倾向统一 GeckoView（与 M1 壳同内核，少一套兼容问题），WebView 留作备选。
 
 ## 附：S0 核实的桥协议（2026-12-19，读 `desktop/src/react/plugin-ui/` 与 `packages/plugin-sdk`）
 
@@ -165,4 +195,53 @@ iframe URL 查询参数：`hana-host-origin`、`hana-theme`、`hana-css`、`plug
 
 - 插件页假设自己在 iframe 里：`window.parent` 是宿主页面，消息发给 parent。在 WebView 里直接当顶层页加载会 `parent === window`，桥不通。做法：WebView 加载壳自带的宿主页，里面 iframe 指向 server 给的 surface URL；宿主页监听 message、实现上表能力并转给原生。
 - 卡片页走另一条：`hana.card-resize`（1.5.118 带 height 与 width）加上 `card-action-bridge` 那一串消息（见正文「实测差异」），不走上面的 SDK 封包。
-- S0 剩下的：通读 1.5.118 卡片四段 host script；真机实测（GeckoView 多 Session 内存、WebView 带 cookie 访问 127.0.0.1 动态端口、加载一张真卡片）。
+- S0 已完成：四段 host script 已通读（附二）；三项真机实测已做（见「S0 实测」）。
+
+## 附二：1.5.118-beta 卡片文档的四段宿主脚本（S0 通读，2026-12-19）
+
+来源：`_lab/probe_card.html`（手机 1.5.118-beta 对 `PUT /api/cards/probe_20261219` 的响应，83.9 KB）。四段 `<script data-hana-host-script>` 由 server 组装进卡片文档：`card-action-bridge`（约 1500 行，主协议）、`net-violation-reporter`、`resource-placeholder`、`resize-bridge`。卡片侧只经 `window.parent.postMessage(..., '*')` 对外，用 `window.parent !== window` 判断是否在宿主里；宿主侧要在父页面监听 `message`。
+
+### 消息（按方向）
+
+卡片 → 宿主：
+
+- `hana.card-resize` `{ type, height, width }`：load 后、ResizeObserver、`window.resize`、收到 `hana.card-ping` 后重报。height = `max(html.offsetHeight, body.top + max(body.offsetHeight, body.scrollHeight) + body.marginBottom)` 向上取整；width = `documentElement.clientWidth || innerWidth` 取整。同值不重发。
+- `card:sizing-mode-request` `{ type }`（无 requestId）：卡片自我介绍性问候，重试间隔 100 / 300 / 1000 ms，收到答复即停。**宿主必须回 `card:sizing-mode` `{ type, mode }`**，`mode` ∈ `content`（聊天内嵌，高度随内容）| `viewport`（钉住/独立窗，高度随画框）；卡片把它写到 `html[data-card-sizing]`，卡片自己的全高 CSS 挂在 `[data-card-sizing="viewport"]` 下。
+- `card:request` `{ type, requestId, capability, payload }`：能力请求（见下）。宿主回 `card:response` 或旧名 `hana.card-host-response` `{ type, requestId, ok, code?, error?, result? }`；`ok !== true` 一律按结构化失败处理（`code`/`error`/`result` 对象）。普通能力超时 5 s；`tool.invoke`、`net.request-access`、`link.open` 超时 6 分 10 秒。能力名别名：`invoke` → `tool.invoke`，`capabilities` → `host.capabilities`。
+- `hana.card-action-result` `{ type, requestId, ok, result? | code?, error? }`：回答宿主的 `hana.card-action`。
+- `hana.card-state-snapshot` `{ type, requestId, state }`：回答 `hana.card-state-snapshot-request`，只含本次加载以来 `state.set` 过的本地层（`localState`）。
+
+宿主 → 卡片：
+
+- `card:sizing-mode` `{ type, mode }`（见上）。
+- `hana.card-action` `{ type, requestId, action, ... }`：`ui_action` 系的卡片内操作。action：`describe_elements`、`describe_dom`、`click_element{elementId}`、`click_sequence{steps|elementIds, intervalMs, actionRunId}`、`drag_element{elementId, targetElementId?, deltaX?, deltaY?, durationMs?}`、`scroll_element{elementId, scrollX, scrollY}`、`type_text{elementId, text}`、`press_key{keys, elementId?}`。返回 `describe_elements` 形状：`elements[]`（tagName / role / id / className / label / text / disabled / type / value / dataAttributes / bounds / operableCandidate / operabilityReasons / actions[] / elementId）加 count、truncated 等。宿主不做 agent 操作卡片时可以不应答。
+- `hana.card-state-snapshot-request` `{ type, requestId }`：要卡片的本实例状态（拓到黑板/克隆前问）。
+- `hana.card-data-changed` `{ type, data }`：推给卡片 `card.data.onChange` 的监听者。
+- `hana.card-ping`（**裸字符串**，不是对象）：让卡片立刻重报一次 resize。
+- `hana.card-keyboard-active` `{ type, active }`：宿主告知键盘占用状态。卡片在 `active !== true` 时拦截 keydown/keypress/keyup（`event.preventDefault` + stopImmediatePropagation），自己 pointerdown / touchstart 时视为激活，window blur 时释放。宿主若不发，卡片只认本地触摸。
+
+### 能力（`card:request` 的 capability）
+
+- `host.capabilities`：回 `{ ok:true, result:{ capabilities: { state, invoke, openLink, 'link.open', emit, … } } }`。每个能力可给状态字（`available` / `requires_host` / `local_fallback`）或 `{ status, … }`。
+- `state.get` `{ key? }`：回 `{ ok:true, result:{ state, key?, value? } }`（无 key 给整份 state；有 key 给 value，缺失为 null）。
+- `state.set` `{ key, value }` 或 `{ state:{…} }`：回 `{ ok:true, result:{ state } }`。脚本注释写明：**聊天卡的 state.set 由宿主本地确认、不落宿主存储（2026-08-20 定的）**，聊天卡的正式状态是卡片脚本里的 `localState` 层——宿主确认即可，别指望从宿主存储读回。
+- `data.get`：回 `{ ok:true, result:{ data } }`；`data` 为空对象也算「有数据」，只有 `data` 为 null/缺失时卡片才回退到文档内嵌快照。
+- `link.open` `{ url }`：只允许 http/https，回 `{ ok:true, result:{ opened, host, remembered } }`。卡片里的 http(s) 链接点击会被 bridge 拦下改走这里。
+- `tool.invoke` `{ bindingId, input }`：调宿主工具绑定，超时最宽（6 分 10 秒）；卡片也可用 `data-invoke` 声明式触发同一路径（`window.card.invoke(bindingId, input)`）。
+- `emit` `{ name, payload, to?, userGesture }`、`track` `{ name, payload }`：向外抛事件 / 埋点。
+- `net.request-access` `{ host }`：CSP 拦了外域资源时，卡片（每 host 一次、最多 8 个）用这个请求宿主放行。宿主要么答 `ok:true` 并把 host 加进该卡的 CSP/代理，要么 `ok:false`。
+- `run.status` / `run.cancel`：只有钉在黑板的卡才可用。
+- 失败码举例：`CARD_HOST_CAPABILITY_REQUIRED`、`CARD_HOST_TIMEOUT`、`CARD_HOST_INVALID_RESPONSE`、`CARD_HOST_LINK_INVALID`、`CARD_HOST_LINK_SCHEME_REJECTED`、`CARD_HOST_STATE_KEY_REQUIRED`、`CARD_HOST_STATE_TOO_LARGE`、`CARD_HOST_TOOL_UNAVAILABLE`、`CARD_HOST_CAPABILITY_NOT_SUPPORTED`、`CARD_HOST_DATA_REQUIRES_HOST`。
+
+### 另外两段（不需要宿主应答，只需知道）
+
+- `net-violation-reporter`：监听 `securitypolicyviolation`，对 `img-src/media-src/font-src/style-src/script-src/connect-src` 拦截到的外域 host 走 `net.request-access`（同 host 去重、上限 8）。
+- `resource-placeholder`：`img/video/audio/source` 加载失败（error 事件、`<picture>` 全部源失败）时，把该节点换成 `div[data-card-placeholder]`（图标 + alt + "This resource is no longer where it was"）。纯卡片侧。
+- `resize-bridge`：见上 `hana.card-resize` / `hana.card-ping`；还会给有内部滚动器的文档设 `overscroll-behavior: contain`。
+
+### 对宿主实现（S2 InlineCard / FullSurface）的含义
+
+1. 拓扑：WebView 里加载壳自带的宿主页，里面 `<iframe src="/api/cards/<id>">`；父页监听 `message`，按 `requestId` 配对，回发用 `iframe.contentWindow.postMessage(...)`。卡片所有出站都用 `'*'`，不验 origin，宿主侧也无从靠 origin 区分，靠「收到的消息来自自己 iframe」控制。
+2. 最小应答集（InlineCard）：`card:sizing-mode`（→ `content`）、`state.get`/`state.set`（本地确认，内存里按卡片实例存）、`data.get`、`host.capabilities`、`link.open`、`click` 外链的 `net.request-access`（可先一律拒）。收到 `hana.card-resize` 改 iframe 高度。`hana.card-state-snapshot-request` 在要把卡拓出/克隆时发。
+3. 宿主发 `hana.card-ping` 只能是裸字符串；`hana.card-keyboard-active` 在软键盘弹出时可以发 `{active:true}`。
+4. `state.set` 的「不落宿主存储」意味着：宿主若要在页面重载后恢复卡片状态，只能自己留快照（本地层）。
