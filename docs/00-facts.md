@@ -1,6 +1,6 @@
 # 事实清单
 
-调研时间：2026-12-05。数据来自两边仓库、npm registry、本机已安装的 Hana server 产物。
+初版 2026-12-05，随实测更新至 2026-12-19。数据来自两边仓库、npm registry、本机已安装的 Hana server 产物与真机/VM 实测。
 
 ## dsh-go（上游，起点）
 
@@ -43,7 +43,7 @@ PRoot Ubuntu 24.04 用户态
 - 本机安装版本：1.5.118-beta（Windows x64）
 - 引擎形态：独立 Node 进程（Hono HTTP + ws），本机监听 `0.0.0.0:42527`，LAN 模式
 - 已确认 `GET /mobile/` 返回 200，返回完整 PWA（manifest / 图标 / 主题 / `mobile-*.js`）
-- 手机端 API：`/api/mobile/bootstrap`、`/api/mobile/workbench`、`/api/mobile/workspace/*`、`/api/mobile/session-files/content-chunk`
+- 手机端 API：`/api/mobile/bootstrap`、`/api/mobile/session-files/content-chunk`；workbench 在 1.5.118-beta 是 `/api/workspace/*` 与 `/api/studio/workspaces`（旧的 `/api/mobile/workbench/*` 已改名，见 M1-shell 12-19 16:40 节）
 - 配对：`devices.json` / `device-credentials.json` / `pairing-sessions.json`，走 `userCode` 与 `pairingSessionId` 的审批流
 - 官方平台表：macOS / Windows / Linux x64 已支持；移动端 PWA v0；无 Android/arm64 安装包
 
@@ -78,20 +78,11 @@ PRoot Ubuntu 24.04 用户态
 
 ## 模拟器实测（2026-12-05）
 
-完整记录见 `docs/milestones/M0-x64.md`。要点：
-
-- PRoot 5.3.0 静态 + Ubuntu 24.04.3 + Node 24.23.0，在雷电 x86_64 上直接可用，不需要 root。
-- Hana server 1.5.118-beta 产物在容器里完整启动，初始化 2.9 s，冷启动到 HTTP 200 为 9.1 s，RSS 364 MB。
-- 换平台只需三步：`npm ci --os=linux --cpu=x64 --libc=glibc`、补 `better-sqlite3` 的 node-v137 prebuild、其余原样搬运。
-- `node-pty` 1.1.0 没有 linux 预编译；`pi-tui` 无 linux 原生件但设计内降级。
-- 产物端口为 39196，与本机 42527 不同，需要对 App 隐藏硬编码。
+完整记录见 `docs/milestones/M0-x64.md`。要点：PRoot 5.3.0 静态 + Ubuntu 24.04.3 + Node 24.23.0 在雷电 x86_64 上免 root 可用；Hana server 1.5.118-beta 初始化 2.9 s，冷启动到 HTTP 200 9.1 s，RSS 364 MB；换平台只需 `npm ci --os=linux --cpu=x64 --libc=glibc` + `better-sqlite3` node-v137 prebuild；产物端口 39196 非固定，须从 `ready: port=` 读。
 
 ## App 内实测（2026-12-05/06）
 
-- GeckoView 143（`geckoview-x86_64:143.0.20250908174027`）可加载 `/mobile/` 并完成登录、聊天（M1-shell）。
-- 带 rootfs 的 debug APK 548.7 MB（x86_64 单 ABI，含 358 MB `rootfs.payload`）。
-- 解压在雷电 9 上跑通（几秒内）；随后 PRoot 在 App 进程内 `ptrace(TRACEME)` 被拒（R8）。
-- 真机：华为 BRE-AL80（Android 12，arm64-v8a），adb 可连，尚无 arm64 产物。
+GeckoView 143（`geckoview-x86_64:143.0.20250908174027`）可加载 `/mobile/` 并完成登录、聊天；带 rootfs 的 x86_64 debug APK 548.7 MB（含 358 MB payload）；解压几秒内完成，随后 PRoot 在 App 进程内 `ptrace(TRACEME)` 被拒（R8）。真机 BRE-AL80（Android 12，arm64-v8a）可 adb 连，当时尚无 arm64 产物。
 
 ## 真机实测（2026-12-19）
 

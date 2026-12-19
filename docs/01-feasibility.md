@@ -7,7 +7,7 @@
 ## 为什么可行
 
 1. Hana server 是独立的 Node 进程，不依赖 Electron。Electron 只负责桌面壳与 spawn，引擎本身通过 HTTP/WS 对外。这正好是 dsh-go 的架构假设。
-2. dsh-go 已经解决 Android 上最脏的部分：PRoot 用户态、Node 分发、进程保活、前台服务、权限申请、自更新。
+2. dsh-go 已经证明 Android 上 PRoot 用户态、Node 分发、前台服务、权限申请这条路可行（ADR-0008 之后只借它的 runtime 思路，不再 fork；M0 已实测 PRoot + Ubuntu + Node 直接跑起 Hana server）。
 3. Hana 官方已经有 `/mobile/` PWA 作为前端之一，说明它的服务端 API 是按「非桌面客户端」设计的，SessionFile 也是统一文件身份。
 4. 原生模块绝大多数有 arm64 预编译包；只有 node-pty 无 linux-arm64 预编译、未编（启动不需要）。
 
@@ -28,6 +28,8 @@ Hana 的 PWA 用了 `Object.hasOwn`（Chrome 93）、`Array.prototype.findLast`�
 
 补充（同日实测）：产物本身没问题。同一份 `/mobile/` 在现代 Chromium（本机 Edge 经 adb forward）下登录、聊天、消息气泡、MOOD 块全部正常。问题只在 WebView 91 这个运行环境。
 
+处置（2026-12-19）：整页 `/mobile/` 用 GeckoView 固定版本绕过（ADR-0008，M1 已实现）；M2 表面改用系统 WebView（ADR-0015），老设备 WebView 版本不可控这条风险仍在（插件页 Vite ESM 未验）。
+
 ### R2 卡片与富内容渲染（中高）
 
 Hana 的 `show_card` 输出是 HTML/SVG/完整文档，workbench 有文件预览（图片、PDF、Office）。Flutter 里没有直接对应的渲染器，M2 阶段需要逐条内嵌 WebView，性能和手势会打架。
@@ -38,19 +40,19 @@ Hana 的 `show_card` 输出是 HTML/SVG/完整文档，workbench 有文件预览
 
 Hana 处于 beta，一周数个版本（当前 1.5.118-beta）。服务端 API 与 PWA 资源都带版本号，硬编码路径会随版本失效。
 
-缓解：`hana-go-engine` 每日构建 + 版本清单校验；App 端把引擎版本与服务端契约做成显式兼容矩阵。
+缓解：版本清单校验 + 显式兼容矩阵（App 版本串带 Hana 内核版本，ADR-0014）；`hana-go-engine` 仓目前未建，引擎构建脚本在 `_lab`，rootfs 产物挂 `hana-go-app` release。
 
 ### R4 法律（中）
 
-dsh-go 是 AGPL-3.0。fork 后分发 APK，必须公开全部源码，网络服务也要提供源码。Hana 是 Apache-2.0，可再分发，保留 NOTICE 与修改声明。
+dsh-go 是 AGPL-3.0，fork 后分发即触发源码开放义务；ADR-0008 已改为自建壳不 fork，App 仍自选 AGPL-3.0（ADR-0003）。Hana 是 Apache-2.0，可再分发，保留 NOTICE 与修改声明。
 
-后果：如果将来不想开源，就不能分发这套 App。自用不受影响。
+后果：一旦公开分发，整套 App 代码必须开源（自选的 AGPL）。自用不受影响。
 
 ### R5 体积与内存（中）
 
-- Node 24 + Ubuntu rootfs + node_modules：首次安装约 600 MB 到 1 GB
-- Hana server 常驻内存估计 300–500 MB（未实测），叠加 GeckoView 与 PRoot
-- 8 GB 手机可承受，但发热与后台存活需要实测；国产 ROM 的省电策略是主要敌人
+- Node 24 + Ubuntu rootfs + node_modules：首次安装约 600 MB 到 1 GB（rootfs.payload 356 MB，arm64 debug APK 448.3 MB）
+- 内存已实测：Hana server node RSS ≈170 MB（arm64 真机；M0 x64 为 364 MB），app PSS 125 MB（含 GeckoView），叠加 PRoot
+- 8 GB 手机可承受，但发热与小时级后台存活仍需实测；国产 ROM 的省电策略是主要敌人
 
 ### R6 Node 版本（低）
 

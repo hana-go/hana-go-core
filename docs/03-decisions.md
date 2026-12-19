@@ -18,34 +18,45 @@
 
 ## ADR-0003 许可：整体 AGPL-3.0
 
-- 状态：已定（2026-12-05）
+- 状态：已定（2026-12-05）；fork 前提已被 ADR-0008 取消，AGPL 为自选而非义务
 - 结论：App 侧衍生物按 AGPL-3.0 发布；Hana 的 Apache-2.0 代码单独保留声明与 NOTICE。
 - 理由：AGPL 具有传染性，fork 后分发即触发源码开放义务。Hana 的 Apache-2.0 允许打包与再分发，需保留版权与修改说明。
 - 代价：一旦公开分发，整套代码必须开源，无法转为闭源产品。自用与内测不受约束。
+- 2026-12-19 备注：ADR-0008 改为自建壳、不 fork dsh-go，AGPL 传染的前提不再成立；App 仍自选 AGPL-3.0，Hana 的 Apache-2.0 声明与 NOTICE 义务照旧。
 
 ## ADR-0004 本地优先，暂不上云
 
-- 状态：已定（2026-12-05）
+- 状态：已定（2026-12-05）；「延后远端」部分已被 ADR-0010 取代
 - 结论：先在本地工作区建立多仓库结构，GitHub 组织与远端推送延后。
 - 理由：架构与可行性未验证前，远端只是噪音；名字与组织结构还会变。
 - 代价：没有备份与异地协作；需在 M0 结束后尽快建远端并推送。
 
 ## ADR-0005 引擎与 App 分仓
 
-- 状态：已定（2026-12-05）
+- 状态：已定（2026-12-05）；`hana-go-engine` 至今未建（见备注）
 - 结论：
   - `hana-go-core`：文档、决策、脚本、可行性实验
   - `hana-go-engine`：Hana server 的 arm64 构建、补丁、每日产物
   - `hana-go-app`：fork 自 dsh-go 的客户端
 - 理由：引擎跟随 Hana 上游高频更新，App 跟随 dsh-go；两者发布节奏不同，分仓能独立打 tag、独立 CI。
 - 代价：跨仓版本对齐需要显式的兼容矩阵文件。
+- 2026-12-19 备注：`hana-go-app` 已按 ADR-0008 自建、不再是 fork；`hana-go-engine` 仓未建，引擎构建脚本仍在 `_lab`，rootfs 产物挂 `hana-go-app` 的 release asset。
 
 ## ADR-0006 前端分两段：先 PWA 后原生
 
-- 状态：已定（2026-12-05）；渲染内核由 ADR-0008 定为 GeckoView
+- 状态：已定（2026-12-05）；整页渲染内核由 ADR-0008 定为 GeckoView，表面容器后由 ADR-0015 定为系统 WebView
 - 结论：M1 用 WebView 套 `/mobile/`，M2 再重写原生聊天。
 - 理由：先交付可用产品，再优化体验。PWA 已经是 Hana 官方维护的前端，免费跟随上游。
 - 代价：M1 阶段 UI 是网页质感，手势与键盘行为不如原生。
+
+## ADR-0007 本地优先，能展示的界面之前不动云
+
+- 状态：已定（2026-12-05）；复议条件作废（见末尾）
+- 结论：在出现一个能拿出来给人看的界面之前，不建 GitHub 组织、不建远端仓库、不写 CI、不把验证搬到云上。一切在本地工作区与雷电模拟器里完成。
+- 理由：远端与 CI 只服务于分发和 arm64 验证，而 arm64 的前提是这个东西值得继续做。判断值不值得，最直接的证据是屏幕上能不能用。本地模拟器已经能跑完整引擎，把界面跑出来的成本远低于维护一条流水线。另外，没有界面的项目推上云只是把失败公开化。
+- 代价：arm64 验证被推到界面之后。期间只能用雷电的 `arm64-v8a` 转译做「能否加载」的冒烟，不能出性能结论，也没有离线备份。
+- 复议条件：界面能在模拟器里完成一次真实的聊天往返并截图。此时可以重新讨论远端与 CI。
+- 后续：2026-12-19 由 ADR-0009 收紧，此条复议条件作废。
 
 ## ADR-0008 自建壳，自带渲染内核
 
@@ -62,16 +73,7 @@
   - 放弃 dsh-go 的 Flutter UI 资产，M2 的原生界面要自己搭。
   - GeckoView 是 MPL-2.0，可再分发，但需保留声明与修改说明；与 App 侧的 AGPL-3.0 相容。
 - 复议条件：真机上 GeckoView 的内存或滑动性能不可接受，或 APK 体积超过 400 MB 而无法拆分交付。
-- 2026-12-19 备注：带 rootfs 的 x86_64 debug APK 548.7 MB，已超 400 MB 线。拆开看：358 MB 是 rootfs，其余里有 84.6 MB 的 GeckoView AAR（debug 未裁剪）。暂不复议，等 release 裁剪后再算。
-
-## ADR-0007 本地优先，能展示的界面之前不动云
-
-- 状态：已定（2026-12-05）
-- 结论：在出现一个能拿出来给人看的界面之前，不建 GitHub 组织、不建远端仓库、不写 CI、不把验证搬到云上。一切在本地工作区与雷电模拟器里完成。
-- 理由：远端与 CI 只服务于分发和 arm64 验证，而 arm64 的前提是这个东西值得继续做。判断值不值得，最直接的证据是屏幕上能不能用。本地模拟器已经能跑完整引擎，把界面跑出来的成本远低于维护一条流水线。另外，没有界面的项目推上云只是把失败公开化。
-- 代价：arm64 验证被推到界面之后。期间只能用雷电的 `arm64-v8a` 转译做「能否加载」的冒烟，不能出性能结论，也没有离线备份。
-- 复议条件：界面能在模拟器里完成一次真实的聊天往返并截图。此时可以重新讨论远端与 CI。
-- 后续：2026-12-19 由 ADR-0009 收紧，此条复议条件作废。
+- 2026-12-19 备注：带 rootfs 的 x86_64 debug APK 548.7 MB（12-06 旧构建；12-19 VM 用的 x86_64 APK 466.6 MB；arm64 448.3 MB），已超 400 MB 线。拆开看：约 356 MB 是 rootfs，其余里有 84.6 MB 的 GeckoView AAR（debug 未裁剪）。暂不复议，等 release 裁剪后再算；M2 的表面内核由 ADR-0015 局部修订为系统 WebView。
 
 ## ADR-0009 工作规矩：独立运行前不托管，commit 前审查与隐私检查
 
@@ -109,7 +111,7 @@
 
 - 状态：已定（2026-12-19）
 - 结论：
-  - 首次启动流程（欢迎 → 外观 → 身份 → 接模型 → 等待）是壳里的原生 Compose 状态机（`InitGate`/`InitPrefs` + 页面），页面、顺序、完成判定全在 `hana-go-app`。不拼网页 onboarding 页面，不走 `/api/web-auth` 密码登录。
+  - 首次启动流程（欢迎 → 外观 → 身份 → 接模型 → 等待）是壳里的原生 Compose 状态机（门禁在 `InitUi.kt` 的 `InitFlow` 内 + `InitPrefs` 存状态），页面、顺序、完成判定全在 `hana-go-app`。不拼网页 onboarding 页面，不走 `/api/web-auth` 密码登录。
   - 鉴权按桌面客户端同一模式：壳读 `/root/.hanako/server-info.json` 的 loopback token，REST 带 `Authorization: Bearer <token>`；卡片 WebView 需要的会话 cookie 用 `POST /api/web-auth/login {credential:<token>}` 换取（桌面端同一条路）。本地账户密码与 cookie 持久化从原生壳退役。
   - 首启判定 = 壳的旗标（`welcome_seen` / `setup_step` / `key_skipped`）+ 引擎事实（运行环境阶段与进度、`user/preferences.json` 的 `setupComplete`、有没有可用模型）。完成时 `POST /api/preferences/setup-complete` 并清 `setup_step`。
   - 与桌面端对齐的写入：身份 `PUT /api/agents/:id/config {user.name, agent.name, memory.enabled}`（顺带 `locale` 取设备语言）；模型 `POST /api/providers/test` → `POST /api/providers/fetch-models` → agent config 的 `api.provider`、`providers.<name>{base_url,api_key,api,models}`、`models.chat{id,provider}` → `PUT /api/preferences/models` 的 `utility`/`utility_large`。省略桌面端的独立 Locale、Workspace、Tutorial 页（locale 随身份写，工作区用引擎首启默认，无教程）。
@@ -144,4 +146,12 @@
   - 旧版本 `v0.1.0-m1` 保留不动（旧命名，不追溯重命名）。
 - 理由：单看 app 的 0.1/0.2 不知道它适配的是哪一版 Hana 引擎；引擎跟上游高频更新，把适配版本钉在版本串里，安装包、日志、issue 里一眼能对上。
 - 代价：版本串变长；引擎升级后发新版要记得同步后缀（如引擎升到 1.6.x，app 即使无功能改动也要 patch 一位）。
+
+## ADR-0015 表面容器用系统 WebView（局部修订 ADR-0008）
+
+- 状态：已定（2026-12-19，S2 实施时落定，本文事后补记）
+- 结论：M2 的 Web 表面（卡片 InlineCard / FullSurface，以后的插件表面）用系统 WebView + 壳自带宿主页（iframe + postMessage 桥）；整页 `/mobile/` 回退路径仍用 GeckoView。ADR-0008「渲染用 GeckoView」限定为整页级渲染。
+- 理由：桌面端是 Electron（Chromium），系统 WebView 同内核，卡片与插件表面渲染更接近 1:1；S0 在真机 Android 12 WebView 114 上验过真卡片 + postMessage 桥全通；GeckoView 没有 `addJavascriptInterface`，桥要绕 WebExtension，成本高。
+- 代价：表面内核版本回到「不可控」这条老风险（老设备 WebView 偏旧；插件页若是 Vite ESM 需较新 WebView，未验）；与整页 GeckoView 两套内核并存。
+- 复议条件：表面在旧 WebView 上出现兼容问题，或两套内核的包体 / 内存不可接受。
 

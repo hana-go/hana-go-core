@@ -1,8 +1,8 @@
 # 工作规矩
 
-2026-12-19 立。三条硬规矩，任何一次会话都先照这个来。和别的文档冲突时以本页为准。
+2026-12-19 立。工作规矩：第二、三条是硬约束（第一条已于同日由 ADR-0010 解除，留作历史）。和别的文档冲突时以本页为准。
 
-## 一、能独立运行之前不托管
+## 一、能独立运行之前不托管（已解除，留作历史）
 
 在能拿出一个**离开电脑独立运行的应用**之前，不建 GitHub 组织、不建远端仓库、不推任何代码、不写 CI。
 
@@ -45,8 +45,6 @@
 
 无。
 
-2026-12-19：`hana-go-app` 的 12-06 改动（`ProotLauncher.kt`、`RuntimeInstaller.kt`、`MainActivity.kt`、`app/build.gradle.kts`、`jniLibs/x86_64/` 5 个 so、`tools/`）过子代理审查（第一轮不通过，修掉截断 payload、Gecko 资源释放等后复审）与全量隐私检查。`assets/runtime/rootfs.payload`（358 MB，二进制）按规矩不入库、加 gitignore。
+## 记录
 
-当日隐私检查从 rootfs 里清掉的东西：`tmp/cli-chat*.log`（含一次对话的 MOOD 与回复）、`tmp/hana.log`、`root/probe*.sh`、`root/start-hana.sh`、`root/.hanako/web-sessions.json`（空）、`root/OH-WorkSpace/`、`tmp/node-compile-cache/`；`opt/hana-server/.verified` 里的 `C:\Users\<用户名>\...` 本机绝对路径与 `win32-x64` 改写为 `/opt/hana-server` 与 `linux-x64`。重打包用流式 tar 拷贝（`_lab/clean_payload.py`），保留原权限与属主（2000/shell），没有走解包-重打（Windows 会丢 `+x`）。
-
-下次提交若再涉及 `rootfs.payload`，过同样的流程。
+2026-12-19：`hana-go-app` 的 12-06 改动（`ProotLauncher.kt`、`RuntimeInstaller.kt`、`MainActivity.kt`、`app/build.gradle.kts`、`jniLibs/x86_64/` 5 个 so、`tools/`）过子代理审查（第一轮不通过，修掉截断 payload、Gecko 资源释放等后复审）与全量隐私检查；`assets/runtime/rootfs.payload` 不入库、已 gitignore。当日隐私清理从 rootfs 里清掉的：`tmp/cli-chat*.log`、`tmp/hana.log`、`root/probe*.sh`、`root/start-hana.sh`、`root/.hanako/web-sessions.json`（空）、`root/OH-WorkSpace/`、`tmp/node-compile-cache/`；`opt/hana-server/.verified` 里的本机绝对路径与 `win32-x64` 改写为 `/opt/hana-server` 与 `linux-x64`。重打包用流式 tar 拷贝（`_lab/clean_payload.py`），保留原权限与属主（2000/shell）。下次提交若再涉及 `rootfs.payload`，过同样的流程。

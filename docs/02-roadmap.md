@@ -32,23 +32,25 @@ progress（2026-12-19 更新）：x86_64 模拟器（雷电 9）与 arm64 真机
 4. 权限：targetSdk 28（PRoot 的 ptrace 需要），`jniLibs.useLegacyPackaging=true`；Android 12 EMUI 首装要允许通知。
 
 验收：
-- [x] 首次安装后自动解压并启动引擎（解压→PRoot→server→`/mobile/` 自动；登录需人工设初始密码，全新安装的模型配置也需人工，留到新外壳）
+- [x] 首次安装后自动解压并启动引擎（解压→PRoot→server→`/mobile/` 自动；初始密码与模型配置原需人工，现由 ADR-0012 初始化流程接管——x86_64 VM 冷装已跑通，arm64 真机尚未复跑）
 - [x] 杀后台再回前台，连接自恢复（12-19 实测：force-stop 后重开 21.8 s `/mobile/` 200，前台服务重建；按 HOME 30 秒在线）
 - [x] 息屏 30 分钟后仍在线（12-19 实测：Dozing 30 分钟 `/mobile/` 200；未加 Doze 白名单，充电中，未解锁）
 - [x] 能收发消息、上传图片、查看 workbench 文件（收发消息 15:25 界面实测；上传图片与 workbench 12-19 16:40–17:00 实测通过，上传图片需壳里的文件选择器修复）
 
-progress（2026-12-19）：第 1 条达成（除初始密码/模型配置）；第 2、3 条达成（16:00–16:31 实测，见 `M1-shell.md`）；第 4 条全部达成（15:25 界面真实对话 + 工具调用；16:40–17:00 工作台文件查看、上传图片）。已上云：组织 `hana-go`、两仓公开、CI 打 APK。真机：`hana-go-app` 跑通全链路，前台服务与硬链接修复完成；壳里补了 GeckoView `PromptDelegate.onFilePrompt` + content URI 转存（见 M1-shell 16:40 节）。已知缺口：bubblewrap 用不了（内核无 user namespaces）、node-pty 未编。
+progress（2026-12-19）：四条全部达成——第 1 条原缺的初始密码与模型配置已由 ADR-0012 初始化流程接管（x86_64 VM 冷装跑通，arm64 真机尚未复跑）；第 2、3 条 16:00–16:31 实测；第 4 条 15:25 界面真实对话与工具调用、16:40–17:00 工作台文件查看与上传图片（壳补了 GeckoView `PromptDelegate.onFilePrompt` + content URI 转存）。已上云：组织 `hana-go`、两仓公开、CI 打 APK。已知缺口：bubblewrap 用不了（内核无 user namespaces）、node-pty 未编。实测细节见 `milestones/M1-shell.md`。
 
-progress（2026-12-19 晚）：x86_64 虚拟机测试台（BlissOS 15.9.2 on VirtualBox，`127.0.0.1:5599`）搭起并跑通全链路：探针 `ptrace(TRACEME)` ok（雷电的 uid≥10000 拒绝在这里不存在）、x86_64 APK（466.6 MB）装 → PRoot → server → 初始化 UI → 会话 → 一轮对话。**初始化流程（ADR-0012）在 VM 的原生 Android-x86 环境首次跑通**（arm64 真机尚未实跑），顺带修了 `saveUtilityModels` 多传 `utility_large` 的 400。见 `milestones/M1-x64-vm.md`。
+progress（2026-12-19 晚）：x86_64 虚拟机测试台（BlissOS 15.9.2 on VirtualBox，`127.0.0.1:5599`）搭起并跑通全链路：ptrace ok（雷电的 uid≥10000 拒绝在这里不存在）、x86_64 APK（466.6 MB）→ PRoot → server → 初始化 UI → 会话 → 一轮对话；顺带修了 `saveUtilityModels` 多传 `utility_large` 的 400。见 `milestones/M1-x64-vm.md`。
 
 ## M2 原生聊天（v0.2）
 
 目标：用原生 Kotlin 界面重写会话列表、消息流、审批，卡片内嵌 WebView（ADR-0008 已放弃 Flutter 与 dsh-go 的 `dsh_client`）。技术规划与分步见 `docs/06-surfaces.md`（原生宿主 + Web 表面，ADR-0011）。
 
 关键决策点：
-- 新写 `hana_client` 对接 Hana 的会话/流式协议（原「是否保留 dsh_client」一问已随 ADR-0008 作废）
+- 新写 `HanaClient`（`com.hanago.app.data`）对接 Hana 的会话/流式协议（REST + WS；已建成，原「是否保留 dsh_client」一问已随 ADR-0008 作废）
 - 卡片渲染的 WebView 池化策略
-- 流式输出的增量渲染与 Hana 的 SSE/WS 分片对齐
+- 流式输出的增量渲染与 Hana 的 WS 事件分片对齐（1.5.118 实测事件序见 `04-handoff.md`）
+
+progress（2026-12-19）：S1 原生消息流完成并真机验证（会话列表 / 聊天 / 流式 / 思考与工具折叠 / 输入）；剩余：审批条、断线重连、新建会话（原「密码登录无 sessions.create」的 403 结论随鉴权改 loopback token 作废，需重验）、附件上传。S2 卡片表面落地并真机半验（卡片外壳正确、内容区空白待定位，表面内核用系统 WebView，ADR-0015）。初始化流程（ADR-0012）已在 x86_64 VM 跑通。详见 `06-surfaces.md`「S2 实施记录」与 `04-handoff.md`。
 
 验收：
 - [ ] 会话列表、消息、工具调用卡、审批全部原生渲染

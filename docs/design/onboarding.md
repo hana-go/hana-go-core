@@ -17,6 +17,7 @@
 壳自己存（`SharedPreferences`，文件 `hana_init`）：
 
 - `welcome_seen`：点过欢迎页的「开始」。进程中途被杀不会重看欢迎页。
+- `pending_welcome`：全新安装引擎首次解压时置上，点过「开始」清掉（门禁第 4 条靠它区分全新安装）。
 - `setup_step`：并行设置走到哪一页（`appearance` / `identity` / `model` / `finishing`），完成后清掉。
 - `key_skipped`：在接模型页点了「稍后设置」，之后启动不再弹模型页。
 - `theme_mode`：`system` / `light` / `dark`（外观页）。
@@ -27,7 +28,7 @@
 - `user/preferences.json` 的 `setupComplete`（跟桌面主进程同一读法，壳直接读盘）。
 - 有没有可用模型：`GET /api/agents?fresh=1` 的 `chatModel`，兜底 `GET /api/agents/<id>/config` 的 `models.chat`。
 
-## 门禁（InitGate）
+## 门禁（`InitFlow` 内，`InitUi.kt`）
 
 每次启动先过这里，规则从上到下第一条命中的生效：
 
@@ -41,7 +42,7 @@
 ## 流程
 
 ```text
-启动 → InitGate
+启动 → 门禁（InitFlow）
           │ 全新
           ▼
   ① 欢迎 ─[开始]→（记 welcome_seen；后台解压已在跑）
@@ -139,10 +140,16 @@ PUT /api/agents/<id>/config
 - 局域网连服务器：以后再说。
 - 密码 / 密码登录页 / cookie 持久化：壳走 loopback token，不需要。
 
-## 待真机核实
+## 核实状态
 
-- 手机 rootfs 里 `/root/.hanako/server-info.json` 的 `token` 字段（启动后才有；桌面读的是 `~/.hanako/server-info.json`）。
-- `POST /api/web-auth/login {credential: token}` 在 1.5.118-beta 上换 cookie 的响应（bundle 里 `l9n` 支持 credential 分支）。
-- 卡片 iframe 带换来的 cookie 是否与之前 `Local User` 登录时一致。
-- `PUT /api/agents/<id>/config` 的返回与生效（1.5.118 实测过 `GET`，未实测 PUT）。
-- `POST /api/providers/test` / `fetch-models` 在 1.5.118 上的响应字段（按桌面源码对齐）。
+2026-12-19 晚，x86_64 虚拟机（BlissOS 15.9.2，见 `milestones/M1-x64-vm.md`）冷装跑通了整条初始化流程（欢迎 → 外观 → 身份 → 接模型 → 等待 → 会话 → 对话），下列已被实测确认：
+
+- `/root/.hanako/server-info.json` 的 `token` 读取（启动后才有）。
+- `PUT /api/agents/<id>/config`（身份、provider、`models.chat`）的返回与生效。
+- `POST /api/providers/test` / `fetch-models` 在 1.5.118 上的响应（DeepSeek：`deepseek-flash`、`deepseek-v4-pro`）。
+- `POST /api/preferences/setup-complete`（重启后 `setupComplete` 保留）。
+- `PUT /api/preferences/models` 只发 `utility`（`utility_large` 已废弃，传了 400）。
+
+仍待：
+- arm64 真机（BRE-AL80）复跑整条流程（真机尚未实跑这个流程）。
+- `POST /api/web-auth/login {credential: token}` 换 cookie 的实际效果——VM 流程里 `exchangeWebSession` 未报失败，但卡片渲染未验（卡片内容区空白在查，见 `06-surfaces.md` S2 记录）。

@@ -1,6 +1,6 @@
 # 技术规划：原生宿主与 Web 表面（M2 起）
 
-状态：草案（2026-12-19），与 ADR-0011 配套。
+状态：规划 + 实施记录（2026-12-19），与 ADR-0011 配套。
 范围：M2 原生聊天、M3 能力平权。M1 的整页 GeckoView（套 `/mobile/`）不在本文内，保留作回退。
 
 ## 一句话
@@ -56,18 +56,13 @@ Hana server（1.5.118-beta 起，已具备）
 
 ## 技术要点
 
-### 1. 渲染内核（S0 必测）
+### 1. 渲染内核
 
-ADR-0008 选 GeckoView 的理由是系统 WebView 版本不可控（雷电 9 里是 Chrome 91，Hana 前端用了 `Object.hasOwn`、`findLast`）。M2 的表面内容分两类：
-
-- 卡片页：纯内联 HTML/SVG，脚本是 ES5 级别（高度上报），老 WebView 大概率也吃。
-- 插件页：可能是 Vite 构建产物（ES module、`modulepreload`），系统 WebView 旧版会崩。
-
-已测（见下「S0 实测」）：GeckoView 同一 `GeckoRuntime` 下多 `GeckoSession` 的内存与创建开销 vs 系统 WebView。倾向：全部表面统一用 GeckoView（与整页同一内核，少一套兼容问题）；若多实例成本不可接受再评估「表面用系统 WebView + 对插件页做兼容下界」，但走这条路要先按 ADR-0008 复议（系统 WebView 版本不可控那条理由还在）。
+已定：表面用系统 WebView（ADR-0015，S2 实施记录）。桌面端是 Electron（Chromium），系统 WebView 同内核，卡片渲染 1:1；S0 在真机 WebView 114 上验过真卡片 + postMessage 桥；GeckoView 没有 `addJavascriptInterface`，桥要绕 WebExtension，成本高。整页 `/mobile/` 回退路径仍用 GeckoView（ADR-0008）。两者内存同量级，实测见「S0 实测」。老设备 WebView 版本不可控这条风险仍在：卡片页是纯内联 HTML/SVG、ES5 级脚本，大概率能跑；插件页可能是 Vite 构建产物（ES module、`modulepreload`），旧 WebView 会崩（未验）。
 
 ### 2. 桥接（宿主侧）
 
-- 卡片：按 1.5.118 实测，要处理 `hana.card-resize`（{ height, width }）、`card:sizing-mode(-request)`、`hana.card-action(-result)`、`hana.card-state-snapshot(-request)`、`card:request/response` 等（详见 1.5.118 卡片文档的四段 host script；main 分支只有 `hana.card-resize` 加 `hana.card-ping`）。
+- 卡片：按 1.5.118 实测消息集处理（`hana.card-resize`、`card:sizing-mode(-request)`、`card:request/response` 等，清单见附二；main 分支只有 `hana.card-resize` 加 `hana.card-ping`）。
 - 插件 SDK：按 desktop 的宿主实现补能力清单，来源 `desktop/src/react/plugin-ui/plugin-ui-host-controller.ts`、`desktop/src/react/hooks/use-plugin-iframe.ts`、`PluginPageView.tsx`、`PluginWidgetView.tsx`。S0 把清单抄进本文附表。
 - 实现方式：表面页面在 WebView 里由宿主注入一段 shim（监听 `message`、整理后转发给原生），或直接包一层宿主 iframe（复刻桌面「父页面 + iframe」的拓扑，`window.parent` 语义一致）。
 
@@ -79,7 +74,7 @@ ADR-0008 选 GeckoView 的理由是系统 WebView 版本不可控（雷电 9 里
 
 ### 4. 认证与 cookie
 
-- 表面 WebView 走 `/api/...`，需要会话 cookie（`web-auth` 登录后的 HttpOnly SameSite=Strict cookie）。壳在进入表面之前先 `POST /api/web-auth/login` 拿 cookie 塞进 CookieManager（GeckoView 对应 Cookie 存储），或直接让表面先过登录页。
+- 表面 WebView 走 `/api/...`，需要会话 cookie（HttpOnly SameSite=Strict）。壳用 `POST /api/web-auth/login {credential: <loopback token>}` 换 `hana_session`（ADR-0012），同步进系统 WebView 的 CookieManager。没有登录页。
 - cookie 是 `127.0.0.1` 的，动态端口每次启动不同，host 保持一致即可（cookie 不分端口）。
 - 不把 server token 暴露给任何页面；token 只在宿主侧调 API 用。
 
@@ -130,7 +125,7 @@ RemoteViews/Glance 只支持有限的布局与点击，不能跑卡片 HTML。�
 
 ## 待验证 / 风险
 
-- 渲染内核：GeckoView 多 Session 内存已测（见「S0 实测」）；真卡片只在系统 WebView 上验过，GeckoView 侧加载卡片未测。内存同量级，倾向仍为 GeckoView。
+- 渲染内核：已定系统 WebView（ADR-0015）；旧设备 WebView 版本与插件页 ESM 兼容未验。内存数据见「S0 实测」。
 - 卡片状态只在 DOM：回收即丢；池化策略是 S3 的硬骨头。（附二：1.5.118 有 `hana.card-state-snapshot(-request)` 拿本地层状态，可作为克隆/回收前快照的抓手。）
 - 插件 SDK 桥的能力清单已核（见附录）；剩宿主侧实现与真机实测。
 - 系统悬浮窗权限、EMUI 白名单、输入法焦点。
@@ -165,7 +160,7 @@ RemoteViews/Glance 只支持有限的布局与点击，不能跑卡片 HTML。�
 - 宿主页用 `loadDataWithBaseURL(BASE + "/")` 写一段 HTML：监听 `message`，`<iframe src=/api/cards/probe_surf_1>`。回来的消息依次是：`card:sizing-mode-request` → （答 `card:sizing-mode` mode=content）→ `card:request` state.get → （答 `card:response` ok）→ `hana.card-resize` `{height:256,width:0}` → （宿主改 iframe 高 256px）→ 宿主发 `hana.card-action` describe_elements 得 `hana.card-action-result`（interactiveElementsStatus=available，button 带 dataAttributes.invoke=b1、elementId=el_1）→ 宿主发 `hana.card-state-snapshot-request` 得 `hana.card-state-snapshot` `{state:{}}`。
 - 小坑：首次 resize 报的 `width` 是 0（iframe 初始布局未定），宿主不能拿它当有效宽度。
 
-结论：WebView 114 能把真卡片和 message 桥跑通；GeckoView 与系统 WebView 内存同量级（1 页均 ~170–205 MB，Gecko 5 表面 ~250 MB），渲染内核仍按原倾向统一 GeckoView（与 M1 壳同内核，少一套兼容问题），WebView 留作备选。
+结论：WebView 114 能把真卡片和 message 桥跑通；GeckoView 与系统 WebView 内存同量级（1 页均 ~170–205 MB，Gecko 5 表面 ~250 MB）。当时倾向统一 GeckoView，S2 实施时改为表面用系统 WebView（ADR-0015）。
 
 ## 附：S0 核实的桥协议（2026-12-19，读 `desktop/src/react/plugin-ui/` 与 `packages/plugin-sdk`）
 
@@ -257,7 +252,7 @@ iframe URL 查询参数：`hana-host-origin`、`hana-theme`、`hana-css`、`plug
 
 ## S2 实施记录：卡片表面（2026-12-19 傍晚）
 
-- **渲染内核：表面用系统 WebView（不是 GeckoView）**。理由：桌面是 Electron（Chromium），系统 WebView 同内核，卡片才能渲染得 1:1；S0 已在真机 Android 12 WebView 114 上验过真卡片 + postMessage 桥；GeckoView 没有 `addJavascriptInterface`，桥要绕 WebExtension，成本高。代价：WebView 版本不可控（老设备偏旧），插件页若是 Vite ESM 需较新 WebView（未验）。整页 `/mobile/` 仍用 GeckoView 回退。这是对 ADR-0008 原倾向的局部偏离，插件页出兼容问题再复议。
+- **渲染内核：表面用系统 WebView（不是 GeckoView，ADR-0015）**。理由：桌面是 Electron（Chromium），系统 WebView 同内核，卡片才能渲染得 1:1；S0 已在真机 Android 12 WebView 114 上验过真卡片 + postMessage 桥；GeckoView 没有 `addJavascriptInterface`，桥要绕 WebExtension，成本高。代价：WebView 版本不可控（老设备偏旧），插件页若是 Vite ESM 需较新 WebView（未验）。整页 `/mobile/` 仍用 GeckoView 回退。这是对 ADR-0008 原倾向的局部偏离，插件页出兼容问题再复议。
 - **协议补充（1.5.118-beta，手机 20143，样本 `_lab/probe_card_pkg.html`、`_lab/probe_card_reg.mjs`）**：
   - `messages.blocks[]` 的 `interactive_card` 有两形态：
     - 包卡（本次实测）`{type, cardId, title, packageRef:{fileId, sessionId, sessionPath, entryName}, recipeName, …}`，**没有 code**；`afterIndex` = 页内消息下标（0-based；服务端分页后把 afterIndex 重基为页内相对值，不是消息的绝对 id——样本 startIdx=0 才恰好与 id 相等；>50 条的会话会错位，已改用数组下标）；`sourceIndex`=47 是原始流序号。
@@ -269,7 +264,7 @@ iframe URL 查询参数：`hana-host-origin`、`hana-theme`、`hana-css`、`plug
   - `ChatController`：`ChatItem.Card`；`historyToItems` 把块按 `afterIndex` 页内下标插到对应消息之后（对不上任何消息的归末尾，不丢）；`cardDocument()` 后台 PUT，结果按 cardId 缓存（滚回来不重 PUT）。
   - `assets/surface_host.html`：宿主页模板（`__CARD_URL__` / `__SIZING_MODE__` / `__INITIAL_STATE__` / `__BRIDGE_TOKEN__` 由原生替换）。拓扑：WebView `loadDataWithBaseURL(baseUrl + "/")` 载宿主页，里面 `<iframe sandbox="allow-scripts">` 指向卡片文档。能力应答：`host.capabilities` 的能力字按桌面真实枚举返回**字符串**（`state:'available'`、`invoke:'requires_host'`、`openLink:'available'` 等；清单模板卡会直接读 `capabilities.state !== 'available'` 然后自毁）；`state.get`/`state.set`（初值用 PUT 返回的 `initialState` 填，只存本页内存，不落宿主存储）、`data.get` 回 `CARD_HOST_DATA_REQUIRES_HOST`（让卡保留内嵌快照）、`link.open` 只放行 http/https、`emit`/`track` 透传 native；`tool.invoke` / `run.*` / `net.request-access` 拒绝；失败信封带 `result:{}`。收到 `hana.card-resize` 设 iframe 高（封顶 900）并 `HanaSurface.onEvent(token, json)` 通知原生（一次性随机 token 校验，卡 iframe 是 opaque origin 读不到它）；load 后发裸字符串 `hana.card-ping`（0/120/500 ms 三发）。另挂 `window.HanaSurfaceHost`（ping / setKeyboardActive / snapshot）留给以后。
   - `SurfaceUi.kt`：`InlineCard`（桌面 InteractiveCard 样式：bg-card #FBF7EE、0.5px #D8CFBE 边、4px 圆角、1dp 柔影；「⤢」展开按钮放在卡片外侧 22dp 列，不挡卡片交互）；`CardFullSurface`（全屏 Dialog、viewport 模式 WebView、44dp 顶栏返回 + 标题）；`HanaWebSurface`（CookieManager 同步 hana_session/hana_device + `setAcceptThirdPartyCookies(true)`、只拦截非本机 URL 走外链且 `openExternal` 再校 http/https、处理 `onRenderProcessGone` 不让渲染进程崩掉整个 App、`update` 按 hostHtml 变更重载、`onRelease` 时摘接口/停载/销毁）。
-  - **视觉 1:1**：新增 `HanaTheme.kt`（「新暖纸」token，来自 `desktop/src/themes/new-warm-paper.css` + `styles.css`），`ChatUi.kt` 全面重绘：登录页（纸底、2px 方圆角输入框、印章青蓝按钮）、会话列表（sidebar 底 #EFE8DB、44dp 顶栏、6dp 连接点）、聊天页（44dp 顶栏、user 气泡 rgba(0,0,0,0.045) 8×16 内边距 4px 圆角右对齐、assistant 无气泡衬线 15sp/26sp 浓墨、思考/工具折叠、composer 圆角 6dp（--radius-chat-surface）bgCard 壳 + 30dp 方圆角 accent 发送钮、输入 16sp、会话行 2px 圆角 13sp 标题）、纸色系统栏。「1:1」以 oh_ref 里的桌面 CSS 为准；聊天顶栏在桌面源码里无直接对照（桌面是 titlebar + 消息头像行），属手机版式。
+  - **视觉 1:1**：新增 `HanaTheme.kt`（「新暖纸」token，来自 `desktop/src/themes/new-warm-paper.css` + `styles.css`），`ChatUi.kt` 全面重绘（登录页已随 ADR-0012 退役；初始化页另见 `design/hana-style.md` 与 `design/onboarding.md`）：会话列表（sidebar 底 #EFE8DB、44dp 顶栏、6dp 连接点）、聊天页（44dp 顶栏、user 气泡 rgba(0,0,0,0.045) 8×16 内边距 4px 圆角右对齐、assistant 无气泡衬线 15sp/26sp 浓墨、思考/工具折叠、composer 圆角 6dp（--radius-chat-surface）bgCard 壳 + 30dp 方圆角 accent 发送钮、输入 16sp、会话行 2px 圆角 13sp 标题）、纸色系统栏。「1:1」以 oh_ref 里的桌面 CSS 为准；聊天顶栏在桌面源码里无直接对照（桌面是 titlebar + 消息头像行），属手机版式。
 - **待做**：插件 page / widget / 设置 tab 接入（同一 WebSurface + plugin SDK 封包桥）；InlineCard 的 `hana.card-action` 交互回传（目前只留口子，未实现）；审批条；断线重连；S3 池化。
 - **真机半验（2026-12-19 18:55–19:00，BRE-AL80）**：新暖纸会话列表 / 聊天页渲染正常（`_lab/s2_list.jpg`、`_lab/s2_chat.jpg`）；重装重启后免登 OK；show_card 卡片位置与外壳样式正常，**但卡片内容区空白**。logcat：iframe load 已触发、宿主页与卡片文档 200（403 只是 /favicon.ico）、无 jsError；本地 Chrome 同宿主页 + 卡片文件渲染正常（`_lab/hosttest.png`）。已加诊断（debug WebView 远程调试 + 宿主页上报 iframe rect/window/dpr/每条卡片消息；APK 已构建未装）。**暂未定位，等初始化做完再回来**：优先用 CDP 看 iframe 内部布局/颜色/是否被 sandbox 挡了渲染或消息。USB 频繁掉线（上线几分钟即消失）。
 - **未验**：FullSurface 全屏 Dialog、resize 高度换算（虽然 resize 看起来到了）、CookieManager 下卡内子资源、`state.set` 在真卡上的交互（清单卡）。

@@ -53,7 +53,7 @@ that depend on it to compile against version 36 or later of the Android APIs.
 1. `adb install -r app-debug.apk` 成功
 2. `am start -n com.hanago.app/.MainActivity` 后 GeckoView 初始化，日志出现 `GeckoRuntime: Lifecycle: onStart`
 3. 页面渲染出「手机访问 Hana」登录页，全屏，无浏览器外壳
-4. 用 `Local User / hana-go` 登录成功，进入主界面
+4. 用 `Local User` / 测试口令（已作废）登录成功，进入主界面
 5. 发 `hello there`，Hanako 回复「嗨。今天想干点什么，还是就随便聊聊?」
 
 截图：`_lab/shell-screen.png`（登录页）、`_lab/shell-chat.png`（主界面）、`_lab/shell-reply.png`（对话）。
@@ -146,7 +146,7 @@ proot error: execve("/usr/bin/env"): Permission denied
 - **硬链接**：base tar 里 2 条硬链接（`perl5.38.2 → perl`、`uncompress → gunzip`）在 Android 12 的 toybox tar 下报 `can't link ... Permission denied`（app 进程建不了硬链接）。改 `build_rootfs_arm64.py`：第二遍读 tar 把硬链接落成普通文件。新 payload 356.0 MB（原 354.6），fresh install 后 `perl5.38.2`（3942240 B）与 `uncompress`（2346 B）都是完整文件。
 - **bubblewrap 死路**：真机 kernel 5.10.43 的 `unshare(CLONE_NEWUSER)` = `-1 EINVAL`（探针 app 实测）——内核没开 user namespaces。bwrap 无特权沙盒靠它，装了也没用，未加入 rootfs。
 - **APK 增量打包的坑**：改 asset 后直接 `assembleDebug` 出来的 APK 是 801 MB（旧 payload 字节留在 zip 里）；先 `gradlew clean` 再打是 448.3 MB。以后换 payload 记得 clean。
-- **fresh install 重测**：adb uninstall → install（448.3 MB）→ am start → 37 秒后 `server-info.json` 出现（含解压）→ 按新 userId 重写 `local-user-auth.json`、拷 models 等、重启 → 登录页用 `Local User / hana-go` 登录成功 → 主界面显示 DeepSeek Flash。
+- **fresh install 重测**：adb uninstall → install（448.3 MB）→ am start → 37 秒后 `server-info.json` 出现（含解压）→ 按新 userId 重写 `local-user-auth.json`、拷 models 等、重启 → 登录页用 `Local User` / 测试口令（已作废）登录成功 → 主界面显示 DeepSeek Flash。
 - **基线**：已安装后二次启动（am start → server-info）≈ 17.1 s；`dumpsys meminfo com.hanago.app` PSS 125 MB / RSS 180 MB（含 GeckoView）；node 进程 RSS ≈ 170 MB。
 
 ### 15:25 拔线 + 界面内对话（用户实测）
