@@ -75,10 +75,21 @@
 
 ## ADR-0009 工作规矩：独立运行前不托管，commit 前审查与隐私检查
 
-- 状态：已定（2026-12-19），取代 ADR-0007 的复议条件
+- 状态：已定（2026-12-19），取代 ADR-0007 的复议条件；第 1 条的限制已于同日由 ADR-0010 解除
 - 结论：三条硬规矩，详见 `docs/05-rules.md`。
   1. 在能拿出一个离开电脑独立运行的应用（断掉 PC 与 adb 后 App 自己拉起引擎并可用）之前，不建托管仓库、不推代码、不写 CI。
   2. 不随意 commit；每次 commit 前开一个子代理审查本次 diff 的代码健康性；推到托管时先合并多次 commit。
   3. 每次 commit 前跑一次全量隐私检查（凭据、个人信息、内网信息、日志与对话、rootfs 等打包产物）。
 - 理由：M1-shell 在模拟器里能聊天之后，离「离开电脑也能用」还有 PRoot 进壳、前台服务、首次解压、动态端口几道关。在这之前把半成品推上云、随手提交、把带密钥的 rootfs 或本机路径送出去，都是给自己埋雷。规矩立在头里，比事后清理省心。
 - 代价：托管带来的异地备份与 CI 继续缺位；每次 commit 多一道子代理审查与隐私检查的工序。
+
+## ADR-0010 上云：判据达成，建组织与 CI
+
+- 状态：已定（2026-12-19）
+- 结论：
+  - 05-rules 第一条的判据已达成：真机 BRE-AL80（Android 12，arm64）上 App 自行解压并拉起 PRoot + Hana server，手机界面里登录、对话、工具调用正常；拔线后同样可用（见 M1-shell 12-19 节与当日两张手机截图）。
+  - 建 GitHub 组织 `hana-go`（公开仓库 `hana-go/hana-go-core`、`hana-go/hana-go-app`，默认分支 `main`）。两仓各一个干净初始提交；`LICENSE`（AGPL-3.0）已补。
+  - CI：`hana-go-app/.github/workflows/build-apk.yml`（ubuntu-24.04 runner）：从 release `v0.1.0-m1` 的 asset 取 `rootfs-arm64.payload` → `gradlew :app:assembleDebug` → sha256 → artifact。rootfs 不进仓。
+  - 05-rules 第一条的限制从此解除；第二、三条（子代理审查、隐私检查）继续有效。ADR-0004 中「延后远端」的部分被本条取代。
+- 理由：判据达成；CI 用公开仓库免费 runner；产物走 release asset / artifact。
+- 代价 / 遗留：CI 目前只打 APK，rootfs 与 jniLibs 的构建脚本还在 `_lab`（未进仓库）；全新安装的初始密码还没做成自助流程（用户决定放到新外壳里做）。

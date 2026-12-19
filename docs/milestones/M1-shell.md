@@ -135,7 +135,7 @@ proot error: execve("/usr/bin/env"): Permission denied
 
 ### 还没解决 / 没做（12-19 下午更新）
 
-- 聊天输入框：`adb shell input tap` 点它不聚焦（登录页输入框可以）——已判断为前端（PWA）问题，本轮不追；真手指未试。
+- 聊天输入框：手指正常（见下方 15:25 节）；只是 `adb shell input tap` 不聚焦（自动化输入限制）。
 - `node-pty` 没有 linux-arm64 预编译，未编。
 - `bubblewrap`：用不了（见下）。
 
@@ -148,4 +148,13 @@ proot error: execve("/usr/bin/env"): Permission denied
 - **APK 增量打包的坑**：改 asset 后直接 `assembleDebug` 出来的 APK 是 801 MB（旧 payload 字节留在 zip 里）；先 `gradlew clean` 再打是 448.3 MB。以后换 payload 记得 clean。
 - **fresh install 重测**：adb uninstall → install（448.3 MB）→ am start → 37 秒后 `server-info.json` 出现（含解压）→ 按新 userId 重写 `local-user-auth.json`、拷 models 等、重启 → 登录页用 `Local User / hana-go` 登录成功 → 主界面显示 DeepSeek Flash。
 - **基线**：已安装后二次启动（am start → server-info）≈ 17.1 s；`dumpsys meminfo com.hanago.app` PSS 125 MB / RSS 180 MB（含 GeckoView）；node 进程 RSS ≈ 170 MB。
+
+### 15:25 拔线 + 界面内对话（用户实测）
+
+用户拔掉 USB（无 adb）后，用手直接在手机界面打字（截图 `_lab/phone_ui_chat_intro.jpg`、`_lab/phone_ui_chat_workspace.jpg`）：
+
+- 「你好，请简单介绍一下自己」→ Hanako 正常回复（1 次思考，带 MOOD 块）。
+- 「看看工作区里面有什么吧」→ 4 次思考 · 6 项操作，列出四个位置（`/root/OH-WorkSpace/hanako`、两个 desk 文件夹、hanako 文件夹、媒体库）都是空的；并说明 shell 被平台沙盒拦住（当前环境不支持 bwrap），读、写、列目录正常。
+
+由此确认：拔线后 App 自起引擎、登录、界面内对话、工具调用都成立；之前 `adb shell input tap` 点聊天输入框不聚焦只影响自动化输入，手指操作正常。
 

@@ -10,7 +10,7 @@
 
 12-06 的 `ptrace(TRACEME): Permission denied` 已查清：雷电 9 内核对 uid ≥ 10000（应用 uid 区间）的进程一律拒绝 `PTRACE_TRACEME`（9999 行，10000 及以上不行；SELinux/seccomp/caps 均无关），真机 app 进程里 TRACEME 正常。所以 PRoot 验证只能在真机上做，雷电不能再用来跑引擎。
 
-12-19 下午又做了：前台服务（`HanaEngineService`，HOME 后 30 秒仍在线）；把 base tar 里两条硬链接展开成普通文件（Android 12 的 toybox tar 在 app 里建不了硬链接）；fresh install 重测（37 秒到 server-info）。剩下的：`bubblewrap` 用不了（手机内核 `unshare(CLONE_NEWUSER)` 返回 EINVAL，没开 user namespaces）、`node-pty` 未编、聊天输入框的 `input tap` 不聚焦（已定为前端问题）。真机 adb 路径 `C:\Android\sdk\platform-tools\adb.exe`（不在 PATH）。
+12-19 下午又做了：前台服务（`HanaEngineService`，HOME 后 30 秒仍在线）；把 base tar 里两条硬链接展开成普通文件（Android 12 的 toybox tar 在 app 里建不了硬链接）；fresh install 重测（37 秒到 server-info）。剩下的：`bubblewrap` 用不了（手机内核 `unshare(CLONE_NEWUSER)` 返回 EINVAL，没开 user namespaces）、`node-pty` 未编。15:25 用户拔掉 USB 后用手机界面直接打字对话成功（自我介绍 + 「看看工作区」触发了 4 次思考・6 项操作，见 M1-shell）。真机 adb 路径 `C:\Android\sdk\platform-tools\adb.exe`（不在 PATH）。
 
 ## 目录
 
@@ -20,8 +20,8 @@ D:\project\software\hana-go\          容器，不是仓库
   _lab\                               实验产物（不入库）：截图、deb、rootfs、prootx.c、clean_payload.py
   _lab\arm64\                         arm64 原料与脚本：build_rootfs_arm64.py、hana-server（arm64 node_modules）
   _lab\ptraceprobe\                    ptrace 探针 APK（真机测 TRACEME）
-  hana-go-core\                       仓库 #1（本仓库）：文档
-  hana-go-app\                        仓库 #2：Kotlin 壳（无远端）
+  hana-go-core\                       仓库 #1（本仓库）：文档（远端 github.com/hana-go/hana-go-core）
+  hana-go-app\                        仓库 #2：Kotlin 壳（远端 github.com/hana-go/hana-go-app）
 ```
 
 参考副本：`D:\Hanako-workspace\dsh-go`（dsh-go 的 sparse clone，目前只有根文件，sparse 未展开）。它是只读参考，不要在它里面开发。
@@ -46,8 +46,8 @@ D:\project\software\hana-go\          容器，不是仓库
 - 后台存活：前台服务已做，按 HOME 30 秒仍在线；息屏长时间、系统省电策略未测。
 - `node-pty` 1.1.0 没有 linux 预编译；x64 与 arm64 都没编（启动不受影响）。
 - `bubblewrap`：真机内核未开 user namespaces（`unshare(CLONE_NEWUSER)` = EINVAL），装了也用不了；agent 的 exec_command 类工具会失败。
-- 聊天输入框：`adb shell input tap` 点它不聚焦（前端 PWA 的问题，登录页输入框可以）；真手指未试。
-- arm64 下除聊天外的能力（工具、卡片、文件）没回归过。
+- 聊天输入框：手指正常（15:25 截图）；`adb shell input tap` 不聚焦只影响自动化输入。
+- arm64 下除了聊天与读目录工具（15:25 截图）外，卡片、文件、终端等能力没系统回归过。
 - 首次启动通知权限要手动允许（Android 12 EMUI 弹框）。
 
 ## 下一步（按顺序）
@@ -55,8 +55,7 @@ D:\project\software\hana-go\          容器，不是仓库
 0. ~~最小壳（12-05）~~、~~PRoot 进壳 + arm64 真机（12-19）~~、~~前台服务（12-19 下午）~~ 已完成。
 1. 息屏长时间 / 省电策略下的存活；首次解压进度提示。
 2. node-pty（arm64）编译；bubblewrap 已确认用不了，只能等前端/服务端换沙盒实现。
-3. arm64 下除聊天外的能力回归（工具、卡片、文件）。
-4. （前端）聊天输入框点入不聚焦。
+3. arm64 下其它能力回归（卡片、文件、终端等）。
 
 ## 环境
 
@@ -67,13 +66,13 @@ D:\project\software\hana-go\          容器，不是仓库
 - 雷电模拟器 9：Android 9 / x86_64。只能用来测 GeckoView 壳（PRoot 被内核准封，见 M1-shell 12-19 节）。
 - GitHub 凭据：工作区外本地 secrets 目录里的 `github_token.txt`（账号 ji-or-ji）
 - GitHub 访问需走本机 FastGithub，curl 已配置 `--ssl-no-revoke`；`web_fetch` 读不了 GitHub，用 `curl`
-- GitHub 组织：**尚未创建**（规矩不允许现在建）
+- GitHub 组织：**`hana-go`**（2026-12-19 建）。公开仓库：`hana-go/hana-go-core`、`hana-go/hana-go-app`；默认分支 `main`。CI：app 仓库 `.github/workflows/build-apk.yml`（ubuntu-24.04 runner；从 release `v0.1.0-m1` 的 asset 取 `rootfs-arm64.payload` 再打 debug APK）
 
 ## 别做的事
 
 - 不要先改 Flutter 前端。引擎没跑通之前，前端改动全是猜测。
 - **不要 fork dsh-go 的 Flutter App**（ADR-0008）。只借它的 runtime 资产与思路，壳自己写。
-- **不要在能独立运行之前推云端。** 不建 GitHub 组织、不建远端、不写 CI（ADR-0009）。
+- ~~不要在能独立运行之前推云端。~~ 判据已达成，第一条限制由 ADR-0010 解除（组织与远端已建，CI 已加）。
 - 不要把 `node_modules` 或 `rootfs.payload` 提交进仓库（都已 gitignore）。产物走 Release 或 CI artifact。
 - 不要给手机端承诺「完整」。M1 只保证能聊天、能看文件。
 - 不要在 dsh-go 参考副本里直接开发，它是上游只读镜像。

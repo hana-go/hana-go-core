@@ -99,4 +99,5 @@ PRoot Ubuntu 24.04 用户态
 - arm64 产物：ubuntu-base 24.04.3 arm64 + Node 24.23.0 linux-arm64 + Termux proot 5.1.107.105 aarch64 + hana-server 1.5.118-beta（linux-arm64）；`rootfs.payload` 354.6 MB gz；debug APK 446.9 MB。
 - 真机流程：首次安装 → 解压 → PRoot → server（端口 37244）→ GeckoView `/mobile/` → 登录页 → 登录成功 → DeepSeek Flash 一次往返（「1+1 equals 2.」，stopReason=stop）。
 - （14:53 时点）冷启动与内存当时未量；已知缺口：无前台服务、无 bubblewrap、node-pty 未编、`adb input tap` 点聊天输入框不聚焦。
+- 15:25 拔线后用界面打字：自我介绍正常；「看看工作区里面有什么吧」触发 4 次思考 · 6 项操作（列出 4 个空目录，shell 被 bwrap 拦）；截图 `_lab/phone_ui_chat_intro.jpg` / `phone_ui_chat_workspace.jpg`。
 - 12-19 下午：前台服务（HOME 30 s 后进程与 node 均在，/mobile/ 200）；硬链接展开后 payload 356.0 MB、APK 448.3 MB（上行 354.6 / 446.9 是展开前；改 asset 后不 clean 会变成 801 MB）；fresh install 37 s 到 server-info；已安装二次启动 ≈ 17.1 s；PSS 125 MB / RSS 180 MB；node RSS ≈ 170 MB；`unshare(CLONE_NEWUSER)` = EINVAL（无 user namespaces，bubblewrap 用不了）。
