@@ -122,7 +122,46 @@ RemoteViews/Glance 只支持有限的布局与点击，不能跑卡片 HTML。�
 
 - 渲染内核：GeckoView 多 Session vs 系统 WebView 兼容（见要点 1）。
 - 卡片状态只在 DOM：回收即丢；池化策略是 S3 的硬骨头。
-- 插件 SDK 桥的能力清单还没逐条核（S0 做）。
+- 插件 SDK 桥的能力清单已核（见附录）；剩宿主侧实现与真机实测。
 - 系统悬浮窗权限、EMUI 白名单、输入法焦点。
 - 内存：每 Web 实例 30 到 60 MB，8 GB 手机上同时开 2 到 3 个表面要实测。
 - 卡片 GET 在 LRU 空时 404：渲染前必须先 PUT（桌面渲染器也是这么做的）。
+
+## 附：S0 核实的桥协议（2026-12-19，读 `desktop/src/react/plugin-ui/` 与 `packages/plugin-sdk`）
+
+### 封包
+
+`@hana/plugin-protocol`：`{ protocol: 'hana.plugin.ui', version: 1, id?, kind: 'request' | 'response' | 'error' | 'event', type, payload?, error? }`。`hana.ready` / `ui.resize` 是 event；能力调用是 request / response（带 id，客户端默认 10 秒超时）。另兼容无 protocol 字段的老消息：`ready`、`navigate-tab`、`resize-request`。
+
+### 插件 → 宿主
+
+- event：`hana.ready`；`ui.resize`（{ width, height }）
+- request：`toast.show`（{ message, type, duration }）、`external.open`（{ url }）、`clipboard.writeText`（{ text }）、`resource.open`（{ resource, mode }）、`resource.pick`（{ mode, multiple, capability? }）、`resource.requestAccess`（{ capability, resource?, reason? }）
+
+### 宿主 → 插件
+
+- event：`hana.theme.changed`（{ theme, cssUrl }）
+- 各 request 的 response / error（code：`UNKNOWN_TYPE` / `SLOT_DENIED` / `CAPABILITY_DENIED` / `BAD_MESSAGE` / `HOST_ERROR` / `UNSUPPORTED_VERSION`；超时是客户端侧的 `TIMEOUT`）
+
+### 槽位与授权（桌面默认值）
+
+| 能力 | 允许槽位 | 要授权 |
+| --- | --- | --- |
+| toast.show | page / widget / card / settings | 否 |
+| external.open | page / widget / settings | 是 |
+| clipboard.writeText | page / widget / settings | 是 |
+| resource.open / pick / requestAccess | page / widget / card / settings | 是 |
+
+尺寸：卡片宽 50–400、高 30–600；表面（page / widget / settings）最小高 100，最大 = 视口高 − 48。
+
+### 客户端 SDK（`packages/plugin-sdk`）
+
+`hana.ready()`、`hana.ui.resize()`、`hana.theme.getSnapshot()/subscribe()`、`hana.toast.show()`、`hana.external.open()`、`hana.clipboard.writeText()`、`hana.resources.open()/pick()/requestAccess()`、`hana.api.url()/fetch()`、`hana.assets.url()`、`hana.host.request()`。
+
+iframe URL 查询参数：`hana-host-origin`、`hana-theme`、`hana-css`、`pluginSurfaceSession`；`hana.api.fetch` 自动带 `X-Hana-Plugin-Surface-Session` 头。
+
+### 对宿主的含义
+
+- 插件页假设自己在 iframe 里：`window.parent` 是宿主页面，消息发给 parent。在 WebView 里直接当顶层页加载会 `parent === window`，桥不通。做法：WebView 加载壳自带的宿主页，里面 iframe 指向 server 给的 surface URL；宿主页监听 message、实现上表能力并转给原生。
+- 卡片页走另一条：`hana.card-resize` 高度 + 宿主发 `hana.card-ping`，不走上面的 SDK 封包。
+- S0 还没做的：真机实测（GeckoView 多 Session 内存、WebView 带 cookie 访问 127.0.0.1 动态端口、加载一张真卡片）。
