@@ -9,7 +9,7 @@
 
 ## 为什么这样切
 
-Hana 生态里有交互能力的部件，都是服务器产出的 HTML 表面。已从上游源码核实（`liliMozi/openhanako`，2026-12-19 主分支）：
+Hana 生态里有交互能力的部件，都是服务器产出的 HTML 表面。已从上游源码核实（`liliMozi/openhanako`，2026-12-19 主分支）。注：下节卡片机制按 main 分支源码写；1.5.118-beta 实测有差异，见「卡片」末尾的实测差异条。
 
 - **卡片**（`server/routes/cards.ts`、`server/cards/card-document.ts`）
   - `PUT /api/cards/:cardId` 注册 `{ code, varsCss }`，内存 LRU，上限 256 张；`GET /api/cards/:cardId` 返回整页 HTML（reset + 排版 + 字体 + 渲染器采集的 CSS 变量 + agent 的 HTML/SVG 片段）。
@@ -17,6 +17,7 @@ Hana 生态里有交互能力的部件，都是服务器产出的 HTML 表面。
   - 高度上报：卡片脚本 `window.parent.postMessage({ type: 'hana.card-resize', height }, '*')`；宿主可发 `hana.card-ping` 索取。
   - 卡片代码持久化在会话 JSONL 的 `toolResult.details.code`；渲染器每次挂载都先 PUT 再 GET，所以 server 重启后 LRU 空着也没关系。
   - **卡片状态活在 DOM 里**，没有服务端状态。重挂载 = 重跑 code 回到初始态；这一点对池化很要命，见下文。
+  - **实测差异（1.5.118-beta，2026-12-19 手机 adb 实测）**：卡片文档比 main 丰富——83 KB，含 4 段 `data-hana-host-script`（`card-action-bridge`、`net-violation-reporter`、`resource-placeholder`、`resize-bridge`）；CSP 放行卡片自己的 base URL（`/api/cards/<id>/` 出现在 `script-src` / `style-src` / `img-src` / `connect-src` 等）；`hana.card-resize` 带 `{ height, width }`；还有 `card:sizing-mode(-request)`、`hana.card-action(-result)`、`hana.card-state-snapshot(-request)`、`card:request/response`、旧名 `hana.card-host-response` 等消息名。宿主实现以 1.5.118 实际下发的 HTML 为准（样本 `_lab/probe_card.html`，笔记 `_lab/s0_notes.md`）。
 - **插件表面**（`PLUGIN_SDK.md` 的 UI Path、`core/plugin-surface-session-service.ts`）
   - 宿主发带 ticket 的 iframe URL；HttpOnly cookie 只作用于 `/api/plugins/{id}/assets/`。
   - 页面里用 `@hana/plugin-sdk` 的 postMessage 桥：`hana.ready()`、`hana.ui.resize()`、`hana.toast.show()`、`hana.resources.open()`、`hana.resources.pick()`、`hana.resources.requestAccess()`、`hana.api.fetch()`、`hana.assets.url()` 等。
@@ -66,7 +67,7 @@ ADR-0008 选 GeckoView 的理由是系统 WebView 版本不可控（雷电 9 里
 
 ### 2. 桥接（宿主侧）
 
-- 卡片：只需要处理 `hana.card-resize`（带 height）与发 `hana.card-ping`；以及 agent 卡片里自己 postMessage 的交互消息（S0 读桌面卡片宿主源码补全）。
+- 卡片：按 1.5.118 实测，要处理 `hana.card-resize`（{ height, width }）、`card:sizing-mode(-request)`、`hana.card-action(-result)`、`hana.card-state-snapshot(-request)`、`card:request/response` 等（详见 1.5.118 卡片文档的四段 host script；main 分支只有 `hana.card-resize` 加 `hana.card-ping`）。
 - 插件 SDK：按 desktop 的宿主实现补能力清单，来源 `desktop/src/react/plugin-ui/plugin-ui-host-controller.ts`、`desktop/src/react/hooks/use-plugin-iframe.ts`、`PluginPageView.tsx`、`PluginWidgetView.tsx`。S0 把清单抄进本文附表。
 - 实现方式：表面页面在 WebView 里由宿主注入一段 shim（监听 `message`、整理后转发给原生），或直接包一层宿主 iframe（复刻桌面「父页面 + iframe」的拓扑，`window.parent` 语义一致）。
 
@@ -100,9 +101,9 @@ RemoteViews/Glance 只支持有限的布局与点击，不能跑卡片 HTML。�
 
 ## 分步实施
 
-- **S0 勘察与试验**：读桌面表面宿主源码，把 bridge 能力清单写进本文附表；实测 GeckoView 多 Session 内存、WebView 带 cookie 访问 127.0.0.1 动态端口、加载一张真实卡片（先 PUT 后 GET）。产出：本文章节更新 + 实测笔记。
+- **S0 勘察与试验**：bridge 能力清单已入附录；手机实测 `POST /api/web-auth/login` → `PUT/GET /api/cards/:id` 已通过（1.5.118 结果见「实测差异」）。剩：通读 1.5.118 卡片文档的四段 host script；三项真机内核试验（GeckoView 多 Session 内存、WebView 带 cookie 访问 127.0.0.1 动态端口、加载一张真卡片）。
 - **S1 原生骨架**：会话列表、会话数据（REST + WS）、消息流（文本 / 流式 / 思考折叠 / 工具折叠）、输入框、审批条（原生）。验收：用原生界面完成一轮带工具调用的对话。
-- **S2 表面容器 v1**：`SurfaceHost` + `WebSurface`；时间线里 show_card 渲染为 InlineCard（先 PUT 再 GET，处理 card-resize / card-ping）；点开为 FullSurface；插件 page / widget / 设置 tab 走同一容器，桥接最小集（ready / ui.resize / toast.show / resources.open / api.fetch）。验收：`show_card` 可交互；插件 tab 能用。
+- **S2 表面容器 v1**：`SurfaceHost` + `WebSurface`；时间线里 show_card 渲染为 InlineCard（先 PUT 再 GET，处理 1.5.118 实测消息集，见「实测差异」）；点开为 FullSurface；插件 page / widget / 设置 tab 走同一容器，桥接最小集（ready / ui.resize / toast.show / resources.open / api.fetch）。验收：`show_card` 可交互；插件 tab 能用。
 - **S3 池化与生命周期**：表面复用、并发上限、有状态卡片的保活策略；滚动不重建整表。验收：长会话滚动不卡，CPU/内存可接受。
 - **S4 应用内浮窗**：FloatingCard 容器（拖动、贴边气泡、展开回全屏）。
 - **S5 系统悬浮窗**：审批卡（原生小窗 + 展开）。
@@ -163,5 +164,5 @@ iframe URL 查询参数：`hana-host-origin`、`hana-theme`、`hana-css`、`plug
 ### 对宿主的含义
 
 - 插件页假设自己在 iframe 里：`window.parent` 是宿主页面，消息发给 parent。在 WebView 里直接当顶层页加载会 `parent === window`，桥不通。做法：WebView 加载壳自带的宿主页，里面 iframe 指向 server 给的 surface URL；宿主页监听 message、实现上表能力并转给原生。
-- 卡片页走另一条：`hana.card-resize` 高度 + 宿主发 `hana.card-ping`，不走上面的 SDK 封包。
-- S0 还没做的：真机实测（GeckoView 多 Session 内存、WebView 带 cookie 访问 127.0.0.1 动态端口、加载一张真卡片）。
+- 卡片页走另一条：`hana.card-resize`（1.5.118 带 height 与 width）加上 `card-action-bridge` 那一串消息（见正文「实测差异」），不走上面的 SDK 封包。
+- S0 剩下的：通读 1.5.118 卡片四段 host script；真机实测（GeckoView 多 Session 内存、WebView 带 cookie 访问 127.0.0.1 动态端口、加载一张真卡片）。
