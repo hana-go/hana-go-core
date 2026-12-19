@@ -14,6 +14,8 @@
 
 12-19 傍晚：M1 验收第 2、3 条实测通过（force-stop 后重开 21.8 s 恢复；息屏 30 分钟 Dozing 仍 200，见 M1-shell 16:00 节）。16:40–17:00 第 4 条收尾：工作台文件查看通过（手机界面工作室列表→打开 md 预览）；上传图片查出壳里缺 GeckoView `PromptDelegate.onFilePrompt`，补上并把 content URI 转存成 `file://` 后通过（附件→系统选择器→图片进消息→DeepSeek Flash 看图回答，见 M1-shell 16:40 节）。M2 技术规划写完：`docs/06-surfaces.md`（原生宿主 + Web 表面，ADR-0011）+ 附录（S0 核实的插件桥协议）。S0 开工：手机实测 `POST /api/web-auth/login` → `PUT/GET /api/cards/:id` 正常；但 1.5.118-beta 的卡片文档比 main 分支丰富（4 段 host script、CSP 放行 base URL、更多消息名），笔记在 `_lab/s0_notes.md`，样本 `_lab/probe_card.html`。
 
+12-19 17:12–17:27：S0 收尾（四段宿主脚本进 `06-surfaces.md` 附二；三项内核试验进「S0 实测」：GeckoView 1 会话 170 MB / 5 会话 250 MB，系统 WebView 1 页 ~205 MB 且能跑真卡片）。UI 框架选型定 **Jetpack Compose**，用 `_lab/composecheck` 实测过现工具链能编能跑（版本钉在 BOM 2026.06.01 + activity-compose 1.10.1，再新要 compileSdk 37 + AGP 9.1）。下一步 S1 原生骨架。
+
 ## 目录
 
 ```text
@@ -58,13 +60,13 @@ D:\project\software\hana-go\          容器，不是仓库
 
 0. ~~最小壳（12-05）~~、~~PRoot 进壳 + arm64 真机（12-19）~~、~~前台服务（12-19 下午）~~、~~杀后台恢复与息屏 30 分钟（12-19 16:00）~~ 已完成。
 1. ~~首次解压进度提示~~；~~上传图片与 workbench 回归~~ 已完成 16:40–17:00（工作台文件查看通过；上传图片修了壳的文件选择器）。只剩首次解压进度提示。
-2. ~~S0~~ 已完成（见 `06-surfaces.md` 附二与「S0 实测」）。**下一步 S1 原生骨架**（会话列表、会话数据 REST+WS、消息流、输入框、审批条，按 `06-surfaces.md` 的分步实施）。
+2. ~~S0~~ 已完成（见 `06-surfaces.md` 附二与「S0 实测」）。UI 框架已定：**Jetpack Compose**（`06-surfaces.md`「8. UI 框架选型」：BOM 2026.06.01 + activity-compose 1.10.1 + kotlin.plugin.compose 2.4.21，实测工程 `_lab/composecheck`，真机渲染过）。**下一步 S1 原生骨架开工**：先在 `hana-go-app` 改 `build.gradle.kts`（加 `org.jetbrains.kotlin.plugin.compose` 插件与 BOM、`activity-compose` 依赖组，`buildFeatures.compose=true`）、`MainActivity` 转 `ComponentActivity` + `setContent`；再按 `06-surfaces.md` 分步实施做会话列表、会话数据（REST + WS）、消息流（流式 / 思考折叠 / 工具折叠）、输入框、审批条。
 3. node-pty（arm64）编译；bubblewrap 已确认用不了，只能等前端/服务端换沙盒实现。
 4. arm64 下其它能力回归（卡片、文件、终端等）。
 
 ## 最新提交
 
-- `hana-go-core`：`b0f4289` S0 表面桥协议附录 → `85fc650` M1 实测入档 → `f567684` M2 规划（06-surfaces.md、ADR-0011）→ `ccca964` roadmap 同步 → `c3c96af` 上云 → `a1a9e60` 交接更新 → `a7591a8` M1 第 4 条收尾（workbench 与上传图片）→ 本笔（S0 收尾：四段宿主脚本文档 + 三项内核试验实测）。
+- `hana-go-core`：`b0f4289` S0 表面桥协议附录 → `85fc650` M1 实测入档 → `f567684` M2 规划（06-surfaces.md、ADR-0011）→ `ccca964` roadmap 同步 → `c3c96af` 上云 → `a1a9e60` 交接更新 → `a7591a8` M1 第 4 条收尾（workbench 与上传图片）→ `4a5d5c8` S0 收尾（四段宿主脚本文档 + 三项内核试验实测）→ 本笔（UI 选型定 Jetpack Compose，向 S1 开工交接）。
 - `hana-go-app`：`7e6eb8a` CI 改用 runner 自带 SDK（build-apk 已跑绿，artifact 427 MB）→ `f3f29c9` 壳补 GeckoView 文件选择器（onFilePrompt + content URI 转存 file://）。
 - 两仓 `main` 与 origin 同步，工作区干净。
 

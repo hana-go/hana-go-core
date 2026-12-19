@@ -31,7 +31,7 @@ Hana 生态里有交互能力的部件，都是服务器产出的 HTML 表面。
 
 ```text
 Kotlin 宿主层
-  ├─ 会话列表 / 消息流 / 输入 / 审批 / 设置框架   原生 View（Compose 或 View 体系，S0 定）
+  ├─ 会话列表 / 消息流 / 输入 / 审批 / 设置框架   Jetpack Compose（选型见「8. UI 框架选型」）
   ├─ SurfaceHost        表面注册、URL 签发、桥接脚本管理
   ├─ WebSurface         WebView 容器：加载、生命周期、JS bridge、尺寸回调
   └─ WindowHost         时间线内嵌 / 全屏 / 应用内浮窗 / 系统悬浮窗 / 桌面小组件
@@ -73,7 +73,7 @@ ADR-0008 选 GeckoView 的理由是系统 WebView 版本不可控（雷电 9 里
 
 ### 3. 池化与状态
 
-- 每个 Web 实例约 30 到 60 MB 内存。同时存活的表面要设上限（S3 定数），不可见的不销毁只离屏还不够，得看内存。
+- 单表面内存约 170–205 MB（GeckoView 1 会话 170 MB，系统 WebView 1 页 ~205 MB，见「S0 实测」）。同时存活的表面要设上限（S3 定数），不可见的不销毁只离屏还不够，得看内存。
 - **有状态的卡片不能随便回收**：卡片状态只在 DOM。滚出视口的卡片一旦销毁，用户勾的清单、填的字就没了。策略（S3 定）：时间线里只回收「无交互」的卡片（纯展示、Agent 生成的静态图/文案），或回收前把表单状态快照下来；滑出即让位给新实例。
 - 插件表面同理。
 
@@ -99,10 +99,19 @@ ADR-0008 选 GeckoView 的理由是系统 WebView 版本不可控（雷电 9 里
 
 RemoteViews/Glance 只支持有限的布局与点击，不能跑卡片 HTML。要做只能是「把卡片内容降级成静态视图」或者列出「今日卡片」跳到 App。先不急。
 
+### 8. UI 框架选型（2026-12-19 定：Jetpack Compose）
+
+实测工程 `_lab/composecheck`（不入库），用现有工具链（AGP 8.7.3、Kotlin 2.4.21、compileSdk 35、minSdk 26、targetSdk 28）加 `org.jetbrains.kotlin.plugin.compose` 2.4.21 + `androidx.compose:compose-bom:2026.06.01` + `androidx.activity:activity-compose:1.10.1`：能编过（首编 2m57s 含下载，增量 2.7s），装到真机渲染正常，`AndroidView` 嵌原生 View 互操作正常（截图 `_lab/composecheck_phone.png`）。
+
+- **版本天花板（逐版读 AAR 的 aar-metadata 实测）**：Compose ui 1.12+ / material3 1.5 要 compileSdk 37 + AGP 9.1；ui 1.11.4 + material3 1.4.0（都 minCompileSdk 35、minAGP 8.6）是 compileSdk 35 能用的最后一档，对应 BOM 2026.06.01。activity-compose 1.10.1 是上限，1.11+ 要 compileSdk 36 + AGP 8.9.1。这组版本先钉死；要升就得 compileSdk 37 + AGP 9.1 一起升（CI 也要装 SDK 36/37）。
+- **代价**：空 Compose HelloWorld 的 debug APK 11.4 MB（未压缩 dex 28 MB），对 448 MB 的壳约 +2.5%；没开 R8。依赖面多一批 androidx（lifecycle、activity、collection），`useAndroidX` 已开。
+- **理由**：S1 要画的是流式消息流、思考折叠、工具折叠、输入框、审批条，全是 state→UI；Compose 用 `LazyColumn(key=)` + `animateContentSize`/`AnimatedVisibility` + `imePadding()` 直接写，View 体系要 RecyclerView + DiffUtil 手写流式追加与折叠动画。壳仍是单 Activity，S4 应用内浮窗在同一组合树；S5 系统悬浮窗是独立窗口（用 ComposeView 写原生小 View）。
+- **未验**：真机 debug（无 R8）下 Compose 滚动/重排帧率未压测；不行先试 release 构建。
+
 ## 分步实施
 
 - **S0 勘察与试验**：bridge 能力清单已入附录；手机实测 `POST /api/web-auth/login` → `PUT/GET /api/cards/:id` 已通过（1.5.118 结果见「实测差异」）。四段 host script 已通读（2026-12-19，见附二）。三项真机内核试验已做（见「S0 实测」）——**S0 完成，可进 S1**。
-- **S1 原生骨架**：会话列表、会话数据（REST + WS）、消息流（文本 / 流式 / 思考折叠 / 工具折叠）、输入框、审批条（原生）。验收：用原生界面完成一轮带工具调用的对话。
+- **S1 原生骨架**：会话列表、会话数据（REST + WS）、消息流（文本 / 流式 / 思考折叠 / 工具折叠）、输入框、审批条（原生，Jetpack Compose，版本见「8. UI 框架选型」）。验收：用原生界面完成一轮带工具调用的对话。
 - **S2 表面容器 v1**：`SurfaceHost` + `WebSurface`；时间线里 show_card 渲染为 InlineCard（先 PUT 再 GET，处理 1.5.118 实测消息集，见「实测差异」）；点开为 FullSurface；插件 page / widget / 设置 tab 走同一容器，桥接最小集（ready / ui.resize / toast.show / resources.open / api.fetch）。验收：`show_card` 可交互；插件 tab 能用。
 - **S3 池化与生命周期**：表面复用、并发上限、有状态卡片的保活策略；滚动不重建整表。验收：长会话滚动不卡，CPU/内存可接受。
 - **S4 应用内浮窗**：FloatingCard 容器（拖动、贴边气泡、展开回全屏）。
