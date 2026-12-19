@@ -16,6 +16,16 @@
 
 12-19 17:12–17:27：S0 收尾（四段宿主脚本进 `06-surfaces.md` 附二；三项内核试验进「S0 实测」：GeckoView 1 会话 170 MB / 5 会话 250 MB，系统 WebView 1 页 ~205 MB 且能跑真卡片）。UI 框架选型定 **Jetpack Compose**，用 `_lab/composecheck` 实测过现工具链能编能跑（版本钉在 BOM 2026.06.01 + activity-compose 1.10.1，再新要 compileSdk 37 + AGP 9.1）。下一步 S1 原生骨架。
 
+12-19 17:30–17:55：**S1 原生骨架开工，两步落地**。(1) Compose 入口：`hana-go-app` 加 `kotlin.plugin.compose` 2.4.21、`buildFeatures.compose=true`、BOM 2026.06.01 + `ui`/`foundation`/`material3`/`activity-compose:1.10.1`；`MainActivity` 转 `ComponentActivity` + `setContent`，`port == null` 显示 Compose 启动日志页，端口就绪后 `AndroidView` 嵌 GeckoView 开 `/mobile/`（文件选择器 / 落盘 / 轮询原样）。真机验证过，提交 `b3450c9`。(2) 会话数据层 `com.hanago.app.data`：`HanaClient`（OkHttp 4.12：密码登录 cookie → `GET /api/sessions` → `GET /api/sessions/messages` → `POST /api/ws-ticket` → WS `/ws?wsTicket=`，onOpen 自动发 `ui_context_register`；`sendPrompt` / `sendAbort`）+ `HanaEvent` 事件模型 + 解析单测 8 条 + 活体冒烟 1 条（`HANA_LIVE_TEST=1` 才跑，已过）。
+
+**1.5.118-beta 会话协议实测结论**（adb forward 20143；脚本 `_lab/probe_s1_rest.mjs` / `probe_s1_ws.mjs` / `probe_s1_ws_tool.mjs`，原始样本 `_lab/s1_ws_probe*.jsonl`）：
+- 登录：`POST /api/web-auth/login {username,password,clientKind:"mobile"}` → cookie `hana_session`、`hana_device`。**密码登录的 scope 没有 `sessions.create`**：`POST /api/sessions/new` 返回 403 `insufficient_capability`（新建会话这条路待解，当前只能往已有会话发消息）。
+- WS：`POST /api/ws-ticket {}` → `{ticket}`（10 分钟）→ `ws://127.0.0.1:PORT/ws?wsTicket=`；onOpen 发 `{"type":"ui_context_register","supported":true,"version":1}`。连接默认带 studio 级订阅，**不需要显式 subscribe**，本 studio 的会话事件都会下发。
+- 发消息：`{type:"prompt", sessionId, sessionPath, text, clientMessageId?}`；身份字段缺了回 `{type:"error",code:"internal_contract",message:"session identity required"}`。
+- 一轮事件实测顺序：`status{isStreaming:true}` → `session_list_status` → `session_user_message{message.text,inputId,timestamp}` → [`mood_start`/`mood_text{delta}`…/`mood_end`] → `thinking_start`/`thinking_delta{delta}`/`thinking_end` → `tool_start{id,name,args}` → `tool_end{id,name,success,error}` → `text_delta{delta}` → `stream_turn_end{assistantEntryId,userEntryId}` → …。**一轮跨多个 modelStep，每个 step 一套 thinking/tool/text/turn_end**；`streamId` 逐 step 可能变（`requestId` 不变）；最后是 `status{isStreaming:false}` + `session_list_status`，再跟 `session_metadata_updated` / `session_title`。
+- 历史：`GET /api/sessions/messages?path=&sessionId=` → `{messages[{id,entryId,role,content,displayText?,thinking,timestamp,toolCalls?}], blocks, todos, hasMore, sessionFiles, revision}`。assistant 的 `content` 带 `<mood>…</mood>` 前缀（展示要剥）；`toolCalls[] = {id,name,args,status,success,error}`。
+- 已知：容器里 `exec_command` 因无 bwrap 报 `EXEC_COMMAND_EXIT_NONZERO`（M1 已知缺口），`ls` 等其他工具正常。
+
 ## 目录
 
 ```text
@@ -60,14 +70,14 @@ D:\project\software\hana-go\          容器，不是仓库
 
 0. ~~最小壳（12-05）~~、~~PRoot 进壳 + arm64 真机（12-19）~~、~~前台服务（12-19 下午）~~、~~杀后台恢复与息屏 30 分钟（12-19 16:00）~~ 已完成。
 1. ~~首次解压进度提示~~；~~上传图片与 workbench 回归~~ 已完成 16:40–17:00（工作台文件查看通过；上传图片修了壳的文件选择器）。只剩首次解压进度提示。
-2. ~~S0~~ 已完成（见 `06-surfaces.md` 附二与「S0 实测」）。UI 框架已定：**Jetpack Compose**（`06-surfaces.md`「8. UI 框架选型」：BOM 2026.06.01 + activity-compose 1.10.1 + kotlin.plugin.compose 2.4.21，实测工程 `_lab/composecheck`，真机渲染过）。**下一步 S1 原生骨架开工**：先在 `hana-go-app` 改 `build.gradle.kts`（加 `org.jetbrains.kotlin.plugin.compose` 插件与 BOM、`activity-compose` 依赖组，`buildFeatures.compose=true`）、`MainActivity` 转 `ComponentActivity` + `setContent`；再按 `06-surfaces.md` 分步实施做会话列表、会话数据（REST + WS）、消息流（流式 / 思考折叠 / 工具折叠）、输入框、审批条。
+2. ~~S0~~ 已完成（见 `06-surfaces.md` 附二与「S0 实测」）。UI 框架已定：**Jetpack Compose**（`06-surfaces.md`「8. UI 框架选型」：BOM 2026.06.01 + activity-compose 1.10.1 + kotlin.plugin.compose 2.4.21，实测工程 `_lab/composecheck`，真机渲染过）。**S1 进行中**：Compose 入口（`b3450c9`）与会话数据层 `HanaClient`（登录 / 会话列表 / 历史消息 / WS 事件流 / 发 prompt）已完成并真机验证。下一步 S1 第 3 步「消息流 Composable」：会话列表 → 消息流（`LazyColumn(key=)`，text_delta/thinking/tool 折叠）→ 输入框 → 审批条；协议细节见上面 12-19 17:30–17:55 段。
 3. node-pty（arm64）编译；bubblewrap 已确认用不了，只能等前端/服务端换沙盒实现。
 4. arm64 下其它能力回归（卡片、文件、终端等）。
 
 ## 最新提交
 
 - `hana-go-core`：`b0f4289` S0 表面桥协议附录 → `85fc650` M1 实测入档 → `f567684` M2 规划（06-surfaces.md、ADR-0011）→ `ccca964` roadmap 同步 → `c3c96af` 上云 → `a1a9e60` 交接更新 → `a7591a8` M1 第 4 条收尾（workbench 与上传图片）→ `4a5d5c8` S0 收尾（四段宿主脚本文档 + 三项内核试验实测）→ 本笔（UI 选型定 Jetpack Compose，向 S1 开工交接）。
-- `hana-go-app`：`7e6eb8a` CI 改用 runner 自带 SDK（build-apk 已跑绿，artifact 427 MB）→ `f3f29c9` 壳补 GeckoView 文件选择器（onFilePrompt + content URI 转存 file://）。
+- `hana-go-app`：`7e6eb8a` CI 改用 runner 自带 SDK（build-apk 已跑绿，artifact 427 MB）→ `f3f29c9` 壳补 GeckoView 文件选择器（onFilePrompt + content URI 转存 file://）→ `b3450c9` S1 引入 Jetpack Compose 与启动/Web 组合树 → 本笔 S1 会话数据层（HanaClient + HanaEvent + 单测）。
 - 两仓 `main` 与 origin 同步，工作区干净。
 
 ## 环境
