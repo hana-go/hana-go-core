@@ -101,3 +101,16 @@ PRoot Ubuntu 24.04 用户态
 - （14:53 时点）冷启动与内存当时未量；已知缺口：无前台服务、无 bubblewrap、node-pty 未编、`adb input tap` 点聊天输入框不聚焦。
 - 15:25 拔线后用界面打字：自我介绍正常；「看看工作区里面有什么吧」触发 4 次思考 · 6 项操作（列出 4 个空目录，shell 被 bwrap 拦）；截图 `_lab/phone_ui_chat_intro.jpg` / `phone_ui_chat_workspace.jpg`。
 - 12-19 下午：前台服务（HOME 30 s 后进程与 node 均在，/mobile/ 200）；硬链接展开后 payload 356.0 MB、APK 448.3 MB（上行 354.6 / 446.9 是展开前；改 asset 后不 clean 会变成 801 MB）；fresh install 37 s 到 server-info；已安装二次启动 ≈ 17.1 s；PSS 125 MB / RSS 180 MB；node RSS ≈ 170 MB；`unshare(CLONE_NEWUSER)` = EINVAL（无 user namespaces，bubblewrap 用不了）。
+
+## x86_64 虚拟机测试台（BlissOS 15.9.2，2026-12-19 晚）
+
+详录见 `docs/milestones/M1-x64-vm.md`。要点：
+
+- VM：VirtualBox 7.2.6 `BlissOS15`（6 GB / 4 vCPU / VMSVGA / NAT，`adb,tcp,,5599,,5555`；VDI 16 GB 在 `_lab\vm\BlissOS15\`）；镜像 `Bliss-v15.9.2-x86_64-OFFICIAL-foss-20241011.iso`（sha256 `686d53f5…9739b`）。
+- 客户机：Android 12L（SDK 32）、kernel `6.1.112-gloria-xanmod1`、`ro.debuggable=0`（无 root）、1024×768。
+- 开机：VMSVGA 下默认项卡内核日志。实测能进系统的组合是「PC-Mode (Default) w/ FFMPEG」项 + 行尾追加 ` nomodeset HWACCEL=0`；参数同样是 `nomodeset HWACCEL=0` 的 ISO VM 项（Vbox/VMWare - No HW Acceleration）会卡，单加 nomodeset 也卡——有效因子未拆解。冷启动脚本 `_lab\vm\boot_bliss.ps1`，快照 `m1-x64-onboarded-20261219`。参数还没写进 grub.cfg（guest 无 root）。
+- 屏幕会休眠（`mWakefulness=Asleep` 时截图全黑，`input keyevent 224` 唤醒）；Alt+F1 是只读启动日志控制台，不是 shell。
+- 探针（x86_64）：app uid 10257，Seccomp 2，`ptrace(TRACEME)` ok（exit=0），`unshare(CLONE_NEWUSER)` EINVAL → PRoot 可用，bubblewrap 不可用（同真机）。
+- x86_64 构建：`abiFilters x86_64` + `geckoview-x86_64:143.0.20250908174027` + `_lab\x64\rootfs-x64.payload`；APK 466,615,393 B。
+- 全链路：装 → 初始化 UI（外观/身份/接模型 DeepSeek → deepseek-flash）→ 会话列表 → 发「In one short sentence, what is 1 plus 1?」→「1 加 1 等于 2。」；「初始化」流程在 VM 里的原生 Android-x86 环境首次跑通（arm64 真机尚未实跑）。
+- 抓到并已修：`HanaClient.saveUtilityModels` 仍发 `utility_large`，1.5.118-beta 回 400（`shared model utility_large is no longer supported; set utility instead`）→ 只发 `utility`。

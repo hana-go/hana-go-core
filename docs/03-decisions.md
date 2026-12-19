@@ -116,4 +116,16 @@
   - 流程细节见 `docs/design/onboarding.md`。
 - 理由：桌面端就是「前端客户端 + 本机引擎」的关系（桌面主进程把 server token 交给渲染进程，onboarding 是自家的六步向导，`setupComplete` 只是完成事实）；dsh-go 也把首启状态放在 App 自己手里。以网页 onboarding 的步骤和接口为骨架，会让壳被网页端牵着走，还多出密码这一层并不需要的门。
 - 代价：状态有两处（壳的 SharedPreferences + 引擎 preferences.json），需按门禁规则明确优先级；卡片等 Web 表面要换一次 cookie；旧登录页/cookie 代码退役；外观页引入浅/深色切换。
+- 状态注记（2026-12-19 晚）：`PUT /api/preferences/models` 的 `utility_large` 在 1.5.118-beta 已废弃（传了回 400，`shared model utility_large is no longer supported; set utility instead`），实现改为只发 `utility`（`HanaClient.saveUtilityModels`）。
 
+
+## ADR-0013 x86_64 虚拟机测试台：VirtualBox + BlissOS 15.9.2
+
+- 状态：已定（2026-12-19）
+- 结论：
+  - 日常 x86_64 验证用 VirtualBox 里的 BlissOS 15.9.2（Android 12L，SDK 32）常驻 VM（`_lab\vm`，`BlissOS15`，`adb connect 127.0.0.1:5599`），不再依赖真机 USB，也不再指望雷电 9（其内核对 uid≥10000 的进程拒绝 PTRACE_TRACEME，PRoot 起不来）。
+  - arm64 真机（BRE-AL80）保留做发布前回归；VM 只当测试台，不替代真机。
+  - 不用 Android SDK 的 AVD（要装 emulator 包 + AEHD 驱动，可能和雷电的虚拟化驱动打架）；不选 Android 9 级镜像（AOSP WebView 太老，Hana 前端会崩）。
+  - VM 的冷启动走 `_lab\vm\boot_bliss.ps1`（GRUB 里给 PC-Mode 项行尾追加 ` nomodeset HWACCEL=0`；有效因子未拆解）或快照 `m1-x64-onboarded-20261219`；GRUB 持久化待做（guest 无 root）。
+- 理由：雷电 9 的 ptrace 拒绝验证过的路径都绕不开；手机线极易掉；VM 可快照、可多开、WebView 是新 Chromium；实测 x86_64 上 PRoot 可用、全链路通。
+- 代价：VMSVGA 下需要 GRUB 编辑（尚未持久化）；分辨率 1024×768 软件渲染、速度约 2 分钟起引擎；屏幕会休眠要唤醒；x86_64 构建切换目前要手改 `build.gradle.kts` 两行和换 payload。

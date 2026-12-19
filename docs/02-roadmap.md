@@ -39,6 +39,8 @@ progress（2026-12-19 更新）：x86_64 模拟器（雷电 9）与 arm64 真机
 
 progress（2026-12-19）：第 1 条达成（除初始密码/模型配置）；第 2、3 条达成（16:00–16:31 实测，见 `M1-shell.md`）；第 4 条全部达成（15:25 界面真实对话 + 工具调用；16:40–17:00 工作台文件查看、上传图片）。已上云：组织 `hana-go`、两仓公开、CI 打 APK。真机：`hana-go-app` 跑通全链路，前台服务与硬链接修复完成；壳里补了 GeckoView `PromptDelegate.onFilePrompt` + content URI 转存（见 M1-shell 16:40 节）。已知缺口：bubblewrap 用不了（内核无 user namespaces）、node-pty 未编。
 
+progress（2026-12-19 晚）：x86_64 虚拟机测试台（BlissOS 15.9.2 on VirtualBox，`127.0.0.1:5599`）搭起并跑通全链路：探针 `ptrace(TRACEME)` ok（雷电的 uid≥10000 拒绝在这里不存在）、x86_64 APK（466.6 MB）装 → PRoot → server → 初始化 UI → 会话 → 一轮对话。**初始化流程（ADR-0012）在 VM 的原生 Android-x86 环境首次跑通**（arm64 真机尚未实跑），顺带修了 `saveUtilityModels` 多传 `utility_large` 的 400。见 `milestones/M1-x64-vm.md`。
+
 ## M2 原生聊天（v0.2）
 
 目标：用原生 Kotlin 界面重写会话列表、消息流、审批，卡片内嵌 WebView（ADR-0008 已放弃 Flutter 与 dsh-go 的 `dsh_client`）。技术规划与分步见 `docs/06-surfaces.md`（原生宿主 + Web 表面，ADR-0011）。

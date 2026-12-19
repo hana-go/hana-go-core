@@ -101,7 +101,7 @@ PUT /api/agents/<id>/config
    - `PUT /api/agents/<id>/config`：`{ api: { provider }, providers: { <name>: { base_url, api_key, api } } }`
    - `PUT /api/agents/<id>/config`：`{ models: { chat: { id, provider } } }`
    - `PUT /api/agents/<id>/config`：`{ providers: { <name>: { models: [<选中的模型条目>] } } }`
-   - `PUT /api/preferences/models`：`{ models: { utility: <主模型>, utility_large: <主模型> } }`
+   - `PUT /api/preferences/models`：`{ models: { utility: <主模型> } }`（1.5.118-beta 起 `utility_large` 已废弃，传了回 400 `shared model utility_large is no longer supported; set utility instead`；2026-12-19 VM 实测，见 `milestones/M1-x64-vm.md`）
 5. 「稍后设置」→ 记 `key_skipped` → 直接收尾。
 
 ### ⑤ 等待页

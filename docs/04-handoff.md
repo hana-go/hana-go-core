@@ -45,6 +45,18 @@
 - 验证：`compileDebugKotlin` 与 `testDebugUnitTest` 通过（JDK17，`JAVA_HOME=D:\path\Java\JDK17`）。**未做真机验证**：token 能否读到、`web-auth/login {credential}` 能否换 cookie、`PUT /api/agents/:id/config` / `providers/test` / `fetch-models` / `setup-complete` 的实际响应、全新安装全流程。`HanaClientLiveTest` 改读 `HANA_LIVE_TOKEN`（旧密码方式删了）。
 - S2 卡片内容空白的诊断 APK 改动还在（未提交的 `SurfaceUi` 诊断日志那笔已在 `2d75919`）；这条尾巴仍在队列里。
 
+12-19 19:28–21:20：**x86_64 虚拟机测试台搭起来，全链路跑通**（详录 `docs/milestones/M1-x64-vm.md`）。
+
+- VM：VirtualBox 7.2.6 `BlissOS15`（6 GB / 4 vCPU / VMSVGA / NAT，`adb,tcp,,5599,,5555`；VDI 16 GB `_lab\vm\BlissOS15\`），镜像 BlissOS 15.9.2 FOSS（Android 12L，x86_64，sha256 `686d53f5…9739b`），PCL2 下的。`adb connect 127.0.0.1:5599`，设备 model=VirtualBox，Android 12L（SDK 32）/ x86_64，`ro.debuggable=0`（无 root）。
+- **开机坑**：VMSVGA 下默认 GRUB 项卡内核日志；实测能进系统的组合是「PC-Mode (Default) w/ FFMPEG」项 + 行尾追加 ` nomodeset HWACCEL=0`（参数相同的 ISO「Vbox/VMWare - No HW Acceleration」项会卡，单加 nomodeset 也卡；有效因子未拆解）。参数尚未写进 grub.cfg（guest 无 root、Alt+F1 控制台不是 shell）。绕过：`_lab\vm\boot_bliss.ps1 -Mode cold`（reset→轮询截图等菜单→`e`→linux 行尾追加→Ctrl+X）或 `-Mode snapshot`（从快照 `m1-x64-onboarded-20261219` 恢复）。VM 现在 headless 跑；屏幕会休眠（`mWakefulness=Asleep` 时截图全黑，`adb shell input keyevent 224` 唤醒，`input swipe 512 620 512 150` 解锁）。
+- **ptrace 探针（x86_64）**：app uid 10257、Seccomp 2 → `TRACEME ok, exit=0`；`unshare(CLONE_NEWUSER)` EINVAL。PRoot 在 Android-x86 上可用（雷电的 uid≥10000 拒绝在这里不存在）；bubblewrap 仍用不了。
+- **x86_64 构建**（本地改动，未提交）：`app/build.gradle.kts` 改 `abiFilters += "x86_64"` + `geckoview-x86_64:143.0.20250908174027`；`assets/runtime/rootfs.payload` 换成 `_lab\x64\rootfs-x64.payload`（arm64 原件备份 `_lab\arm64\rootfs-arm64.payload`）。APK 466,615,393 B，装进 VM 成功。**回 arm64 就把这两行改回去、payload 换回**。
+- **「初始化」流程首次跑通**（VM 里的原生 Android-x86；19:10–19:30 落地的那笔此前只过编译与单测；arm64 真机尚未实跑）：欢迎→外观（浅色）→身份（称呼 `ji`，助手名默认 Hanako）→接模型（DeepSeek 预设，测试连接拉到 deepseek-flash / deepseek-v4-pro，选 deepseek-flash）→等待→会话列表→发 `In one short sentence, what is 1 plus 1?` → 流式回「1 加 1 等于 2。」。截图 `_lab\vm\shots\x0.png`、`x7.png`。
+- **抓到一个真 bug 并修了**：`HanaClient.saveUtilityModels` 还在发 `utility_large`，1.5.118-beta 回 400 `shared model utility_large is no longer supported; set utility instead`（模型页红字）。改成只发 `utility`（`hana-go-app/app/src/main/kotlin/com/hanago/app/data/HanaClient.kt`）。
+- 重启后 `setupComplete` 保留、app 重新拉引擎（约 2 分钟到 server-info，已解压情况下），会话列表「已连接」，旧会话标题变成 `One plus one equals two`（`_lab\vm\shots\after_reboot_app3.png`）。
+- **未做**：把 nomodeset 写进 grub.cfg（需 guest root：挂 VDI 到 LinuxMint223 改，或 live CD root）；x86_64 切换做成 gradle 属性；S2 卡片空白/审批条等回归还没在 VM 上做。
+- 工作树现状：`hana-go-app` 的 `build.gradle.kts` x86_64 切换只当临时改动用过，已改回 arm64（不进提交）；`HanaClient.kt` 的 utility_large 修复进本次提交。`assets/runtime/rootfs.payload` 是 gitignore 的本地文件，现在还是 x64 那份，回 arm64 构建记得换回 `_lab\arm64\rootfs-arm64.payload`。
+
 ## 目录
 
 ```text
@@ -104,7 +116,8 @@ D:\project\software\hana-go\          容器，不是仓库
 - 系统：Windows 10.0.26200，pwsh 7.6
 - 工作目录：`D:\project\software\hana-go`
 - adb：`C:\Android\sdk\platform-tools\adb.exe`（不在 PATH）
-- 真机：`BRE-AL80`，Android 12，arm64-v8a，1224x2700（override 1020x2250）。**现在的主验证设备。**
+- 真机：`BRE-AL80`，Android 12，arm64-v8a，1224x2700（override 1020x2250）。发布前回归用（USB 极易掉）。
+- x86_64 虚拟机测试台：VirtualBox 7.2.6 `BlissOS15`（Android 12L / SDK 32，x86_64，`adb connect 127.0.0.1:5599`），`_lab\vm\`，启动脚本 `boot_bliss.ps1`、快照 `m1-x64-onboarded-20261219`。日常验证优先用它（见 `milestones/M1-x64-vm.md`）。
 - 雷电模拟器 9：Android 9 / x86_64。只能用来测 GeckoView 壳（PRoot 被内核准封，见 M1-shell 12-19 节）。
 - GitHub 凭据：工作区外本地 secrets 目录里的 `github_token.txt`（账号 ji-or-ji）
 - GitHub 访问需走本机 FastGithub，curl 已配置 `--ssl-no-revoke`；`web_fetch` 读不了 GitHub，用 `curl`
