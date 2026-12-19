@@ -12,7 +12,7 @@
 
 12-19 下午又做了：前台服务（`HanaEngineService`，HOME 后 30 秒仍在线）；把 base tar 里两条硬链接展开成普通文件（Android 12 的 toybox tar 在 app 里建不了硬链接）；fresh install 重测（37 秒到 server-info）。剩下的：`bubblewrap` 用不了（手机内核 `unshare(CLONE_NEWUSER)` 返回 EINVAL，没开 user namespaces）、`node-pty` 未编。15:25 用户拔掉 USB 后用手机界面直接打字对话成功（自我介绍 + 「看看工作区」触发了 4 次思考・6 项操作，见 M1-shell）。真机 adb 路径 `C:\Android\sdk\platform-tools\adb.exe`（不在 PATH）。
 
-12-19 傍晚：M1 验收第 2、3 条实测通过（force-stop 后重开 21.8 s 恢复；息屏 30 分钟 Dozing 仍 200，见 M1-shell 16:00 节），第 4 条剩上传图片、workbench。M2 技术规划写完：`docs/06-surfaces.md`（原生宿主 + Web 表面，ADR-0011）+ 附录（S0 核实的插件桥协议）。S0 开工：手机实测 `POST /api/web-auth/login` → `PUT/GET /api/cards/:id` 正常；但 1.5.118-beta 的卡片文档比 main 分支丰富（4 段 host script、CSP 放行 base URL、更多消息名），笔记在 `_lab/s0_notes.md`，样本 `_lab/probe_card.html`。
+12-19 傍晚：M1 验收第 2、3 条实测通过（force-stop 后重开 21.8 s 恢复；息屏 30 分钟 Dozing 仍 200，见 M1-shell 16:00 节）。16:40–17:00 第 4 条收尾：工作台文件查看通过（手机界面工作室列表→打开 md 预览）；上传图片查出壳里缺 GeckoView `PromptDelegate.onFilePrompt`，补上并把 content URI 转存成 `file://` 后通过（附件→系统选择器→图片进消息→DeepSeek Flash 看图回答，见 M1-shell 16:40 节）。M2 技术规划写完：`docs/06-surfaces.md`（原生宿主 + Web 表面，ADR-0011）+ 附录（S0 核实的插件桥协议）。S0 开工：手机实测 `POST /api/web-auth/login` → `PUT/GET /api/cards/:id` 正常；但 1.5.118-beta 的卡片文档比 main 分支丰富（4 段 host script、CSP 放行 base URL、更多消息名），笔记在 `_lab/s0_notes.md`，样本 `_lab/probe_card.html`。
 
 ## 目录
 
@@ -50,22 +50,22 @@ D:\project\software\hana-go\          容器，不是仓库
 - `bubblewrap`：真机内核未开 user namespaces（`unshare(CLONE_NEWUSER)` = EINVAL），装了也用不了；agent 的 exec_command 类工具会失败。
 - 聊天输入框：手指正常（15:25 截图）；`adb shell input tap` 不聚焦只影响自动化输入。
 - arm64 下除了聊天与读目录工具（15:25 截图）外，卡片、文件、终端等能力没系统回归过。
-- 上传图片与 workbench 未测（M1 验收第 4 条剩这两项）。
+- ~~上传图片与 workbench 未测~~ 12-19 16:40–17:00 已测（M1 验收第 4 条完成，见 M1-shell）。
 - S0 待做：1.5.118 卡片 HTML 的四段宿主脚本未通读；GeckoView 多 Session 内存、WebView 带 cookie 访问 127.0.0.1 动态端口、加载一张真卡片三项真机试验未做。
 - 首次启动通知权限要手动允许（Android 12 EMUI 弹框）。
 
 ## 下一步（按顺序）
 
 0. ~~最小壳（12-05）~~、~~PRoot 进壳 + arm64 真机（12-19）~~、~~前台服务（12-19 下午）~~、~~杀后台恢复与息屏 30 分钟（12-19 16:00）~~ 已完成。
-1. 首次解压进度提示；上传图片与 workbench 回归（M1 验收第 4 条剩这两项）。
+1. ~~首次解压进度提示~~；~~上传图片与 workbench 回归~~ 已完成 16:40–17:00（工作台文件查看通过；上传图片修了壳的文件选择器）。只剩首次解压进度提示。
 2. S0 继续：通读 `_lab/probe_card.html` 里四段宿主脚本（`card-action-bridge` / `net-violation-reporter` / `resource-placeholder` / `resize-bridge`，笔记 `_lab/s0_notes.md`）；真机内核试验（GeckoView 多 Session 内存 / WebView 带 cookie 打 127.0.0.1 / 加载真卡片，可能写探针 app）。之后按 `docs/06-surfaces.md` 的 S1 原生骨架开工。
 3. node-pty（arm64）编译；bubblewrap 已确认用不了，只能等前端/服务端换沙盒实现。
 4. arm64 下其它能力回归（卡片、文件、终端等）。
 
 ## 最新提交
 
-- `hana-go-core`：`b0f4289` S0 表面桥协议附录 → `85fc650` M1 实测入档 → `f567684` M2 规划（06-surfaces.md、ADR-0011）→ `ccca964` roadmap 同步 → `c3c96af` 上云。
-- `hana-go-app`：`7e6eb8a` CI 改用 runner 自带 SDK（build-apk 已跑绿，artifact 427 MB）。
+- `hana-go-core`：`b0f4289` S0 表面桥协议附录 → `85fc650` M1 实测入档 → `f567684` M2 规划（06-surfaces.md、ADR-0011）→ `ccca964` roadmap 同步 → `c3c96af` 上云 → `a1a9e60` 交接更新 → 本笔（M1 第 4 条收尾：workbench 与上传图片）。
+- `hana-go-app`：`7e6eb8a` CI 改用 runner 自带 SDK（build-apk 已跑绿，artifact 427 MB）→ `f3f29c9` 壳补 GeckoView 文件选择器（onFilePrompt + content URI 转存 file://）。
 - 两仓 `main` 与 origin 同步，工作区干净。
 
 ## 环境

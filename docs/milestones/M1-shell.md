@@ -174,3 +174,21 @@ proot error: execve("/usr/bin/env"): Permission denied
 - 第一次 15:59 起跑，16:00 被误点亮中断，16:01:05 重开计时。
 - 检查脚本：`_lab/m1_check.ps1`（状态快照）、`_lab/m1_screenoff_wait.ps1`（15 + 15 分钟两检查点）。
 
+
+### 12-19 16:40–17:00：工作台文件查看 + 上传图片（补上文件选择器）
+
+**工作台文件查看（通过）**
+
+- 用本机 `curl` 走 `adb forward tcp:20143` 登录后，`POST /api/workspace/upload`（1.5.118-beta 的 workbench 路由已从 `/api/mobile/workbench/*` 改名 `/api/workspace/*`，另加 `/api/studio/workspaces` 列三个本地工作区：desk（Artisan）、desk（Explorer）、hanako）上传 `workbench-probe.md` 到 hanako 工作区。
+- 手机界面：右上文件夹图标 → 文件面板 →「工作室」页签 → hanako → 列表出现 `workbench-probe.md` → 点开在预览页签里渲染出 Markdown（标题、段落、列表）。截图 `_lab/phone_w9.png`（列表）、`_lab/phone_w10.png`（预览）。
+- 顺带确认 1.5.118-beta 文件面板是独立的「预览页签」层：`✕` 关页签，右上 `✕` 才关面板；关掉面板后回聊天首页。
+
+**上传图片：先发现壳缺了文件选择器，修好后通过**
+
+- 现象：聊天输入栏的「＋」（附件，`input.attachFiles`）点下去毫无反应，不弹系统选择器也不报错。
+- 根因：手机页面的附件按钮是 `<input type=file>.click()`（`CardShell` 的 `browser-file-input`，accept = png/jpeg/gif/webp + 常见音频），GeckoView 会走 `PromptDelegate.onFilePrompt`；壳里从来没设 `session.promptDelegate`，提示被静默丢弃。
+- 修法（`hana-go-app/.../MainActivity.kt`）：
+  1. 设 `session.promptDelegate`，`onFilePrompt` 用 `ACTION_GET_CONTENT`（`CATEGORY_OPENABLE`）起系统选择器；`prompt.type == Type.MULTIPLE`（实测=2）加 `EXTRA_ALLOW_MULTIPLE`，`mimeTypes` 传 `EXTRA_MIME_TYPES`（多类型时 type 设 `*/*`）。`onActivityResult` 里 `prompt.confirm(this, uris)` / `prompt.dismiss()`。
+  2. 第二处坑：GeckoView 的 `FilePrompt.confirm` 只认 `file://`。系统文件选择器（华为 documentsui）返回的是 MediaStore document URI（`content://com.android.providers.media.documents/document/image%3A85325`），GeckoView 内部 `IntentUtils.resolveDocumentUri` 对它返回 null，页面拿到的 files 是空的，仍然没反应。改成先把 content URI 流拷进 `cacheDir/picked/<毫秒>/<DISPLAY_NAME>`，再以 `Uri.fromFile` 交回。文件名保留原名，附件胶囊才显示 `hanago_upload_probe.png` 而不是时间戳前缀。
+- 验证（真机，`_lab/phone_pick9.png`、`_lab/phone_sent4.png`）：测试图 `_lab/upload_probe.png`（720×480，米色底、蓝圆、`HANA-GO UPLOAD PROBE 2026-12-19`）先 `adb push` 到 `/sdcard/Pictures/` 并 `MEDIA_SCANNER_SCAN_FILE` 播报。流程：点「＋」→ 出现 `com.android.documentsui.picker.PickActivity`（「最近」里能看到该图）→ 选中返回 → 输入框上方出现附件胶囊（缩略图 + `hanago_uplo...`）→ `adb shell input text` 写入 `what-is-in-this-image` → 点发送 → 用户气泡带图 + 文字 → 3 次思考 · 2 项操作 → DeepSeek Flash 回复描述：米色底、细线框、偏上的暗蓝实心圆、左下小字 `HANAGO UPLOAD PROBE 2026-12-19`、720×480（模型确实看见了图）。
+- 附注：自动化点按的坐标要按截图实际尺寸（1020×2250）算，别按预览缩放的观感；上屏的 UI 位置以 `uiautomator dump` 的 bounds 为准。
