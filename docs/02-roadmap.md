@@ -6,43 +6,45 @@
 
 步骤：
 1. 取 Hana 源码（Apache-2.0），Node 24.12 arm64。
-2. `npm ci`，处理原生模块：优先装 `linux-arm64-gnu` 平台包；`better-sqlite3` 与 `node-pty` 走 node-gyp 编译（需要 build-essential、python3）。
+2. `npm ci`，处理原生模块：优先装 `linux-arm64-gnu` 平台包；`better-sqlite3` 与 `node-pty` 走 node-gyp 编译（需要 build-essential、python3）。（实际：better-sqlite3 用 `node-v137-linux-arm64` 预编译；仅 node-pty 未编）
 3. 核 `@earendil-works/pi-coding-agent` 包内原生件在 arm64 的可用性。
 4. 绕过 `build-standalone-server-artifact.mjs` 的 win32/x64 硬编码，直接产出可运行的 `bootstrap.js + bundle/ + node_modules` 目录。
 5. 启动服务，跑冒烟：`GET /mobile/` 200、`GET /api/mobile/bootstrap` 返回结构、创建一次会话、发一条消息。
 
 验收：
-- [ ] arm64 容器/真机上服务启动无未捕获异常
-- [ ] `/mobile/` 返回完整 HTML（含 manifest 与 assets）
-- [ ] 能完成一次消息往返（模型可走任意 provider）
-- [ ] 记录实际内存占用与冷启动时间
+- [x] arm64 容器/真机上服务启动无未捕获异常
+- [x] `/mobile/` 返回完整 HTML（含 manifest 与 assets）
+- [x] 能完成一次消息往返（模型可走任意 provider）
+- [x] 记录实际内存占用与冷启动时间
 
-progress：x86_64 模拟器（雷电 9）已达成全部四项，含一次真实消息往返（`deepseek/deepseek-flash`），数据见 `docs/milestones/M0-x64.md`。arm64 仍未验证。
+progress（2026-12-19 更新）：x86_64 模拟器（雷电 9）与 arm64 真机（BRE-AL80）均已达成全部四项。x64 数据见 `docs/milestones/M0-x64.md`；arm64 见 `docs/milestones/M1-shell.md` 的 12-19 节。CI 目前只打 APK（rootfs 产物走 release asset），engine 构建脚本仍在 `_lab` 未入库。
 
-载体：GitHub Actions `ubuntu-24.04-arm` runner（公开仓库免费），产物为 tar.gz + 校验和。本机无 Docker/WSL，CI 是最短路径。
+载体：GitHub Actions `ubuntu-24.04` runner（公开仓库免费），产物为 APK artifact（见 `.github/workflows/build-apk.yml`）。本机无 Docker/WSL。
 
 ## M1 壳套 PWA（v0.1，能日常用）
 
 目标：APK 装上，能打开、能聊天、能看文件。
 
-做法：
-1. fork dsh-go，保留 Kotlin 运行时、PRoot 引导、前台服务、更新器。
-2. 把 runtime 里的 DSH 引擎替换为 M0 产物。
-3. Flutter 首页改为 WebView 指向 `http://127.0.0.1:42527/mobile/`，注入配对凭据。
-4. 原生层补三件事：配对码输入、后台保活、通知桥接。
+做法（2026-12-19 实录，已按 ADR-0008 改为自建壳）：
+1. 纯 Kotlin + GeckoView（143）壳，`GeckoRuntime` + `GeckoSession` 加载 `http://127.0.0.1:<port>/mobile/`。端口从 server 的 `ready: port=` 解析。
+2. 自带 PRoot（Termux proot 动态链接版 + 自编 `libprootx.so` wrapper）+ arm64 rootfs（ubuntu-base 24.04 + Node 24.23 + hana-server 1.5.118-beta）。rootfs 打成 `rootfs.payload` 放 assets，首次启动解压到 files/runtime。
+3. 前台服务 `HanaEngineService` 持引擎（START_STICKY、常驻通知）；`EngineHost` 共享 port/logs；MainActivity 只轮询它。
+4. 权限：targetSdk 28（PRoot 的 ptrace 需要），`jniLibs.useLegacyPackaging=true`；Android 12 EMUI 首装要允许通知。
 
 验收：
-- [ ] 首次安装后自动解压环境并启动引擎，无手工步骤
-- [ ] 杀后台再回前台，连接自恢复
+- [x] 首次安装后自动解压并启动引擎（解压→PRoot→server→`/mobile/` 自动；登录需人工设初始密码，全新安装的模型配置也需人工，留到新外壳）
+- [ ] 杀后台再回前台，连接自恢复（已做：前台服务 + HOME 30 秒仍在线；强杀/系统回收后恢复未测）
 - [ ] 息屏 30 分钟后仍在线（国产 ROM 需引导用户加白名单）
-- [ ] 能收发消息、上传图片、查看 workbench 文件
+- [ ] 能收发消息、上传图片、查看 workbench 文件（收发消息已达成：15:25 拔线后手机界面真实对话 + 工具调用；上传图片、workbench 未测）
+
+progress（2026-12-19）：第 1 条达成（除初始密码/模型配置）；第 2 条部分（前台服务 + HOME 30 秒在线，杀后台恢复未测）；第 3 条未测；第 4 条收发消息已达成（15:25 拔线界面真实对话 + 工具调用），上传图片、workbench 未测。已上云：组织 `hana-go`、两仓公开、CI 打 APK。真机：`hana-go-app` 跑通全链路，前台服务与硬链接修复完成。已知缺口：bubblewrap 用不了（内核无 user namespaces）、node-pty 未编。
 
 ## M2 原生聊天（v0.2）
 
-目标：用 Flutter 重写会话列表、消息流、审批，卡片内嵌 WebView。
+目标：用原生 Kotlin 界面重写会话列表、消息流、审批，卡片内嵌 WebView（ADR-0008 已放弃 Flutter 与 dsh-go 的 `dsh_client`）。
 
 关键决策点：
-- 是否保留 dsh-go 的 `dsh_client` 抽象，还是新写 `hana_client`（倾向后者，DSH 协议差异太大）
+- 新写 `hana_client` 对接 Hana 的会话/流式协议（原「是否保留 dsh_client」一问已随 ADR-0008 作废）
 - 卡片渲染的 WebView 池化策略
 - 流式输出的增量渲染与 Hana 的 SSE/WS 分片对齐
 
