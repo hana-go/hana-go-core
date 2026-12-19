@@ -31,7 +31,11 @@
 真机踩到的坑：华为 EMUI 在密码框获得焦点/输入期间整个窗口禁止截屏（`screencap` 输出 0 字节，uiautomator dump 仍可用，离开登录页即恢复）——自动化验证登录页要看 uiautomator dump，不要靠截图。
 **S1 剩余（未做）**：审批条（原生审批 UI，还没有模拟审批的样本事件）；断线重连 / `resume_stream`（刷新后接上正在进行的流）；「新建会话」被 403 堵住（密码登录无 sessions.create）；附件上传仍只能走「网页版」。
 
-12-19 18:10–18:35：**S2 卡片表面首批代码落地（真机待验）+ 原生界面按「新暖纸」1:1 重绘**。要点：表面用系统 WebView（桌面同 Chromium 内核，S0 已验）；`messages.blocks[]` 的包卡（packageRef）PUT 拿 documentPath；宿主页 assets/surface_host.html + bridge token；InlineCard/CardFullSurface；afterIndex 是**页内下标**不是消息 id；能力字要返回字符串；initialState 注入宿主 localState。详见 `06-surfaces.md`「S2 实施记录」。审查发现的 M1–M5 已修，编译 + 单测 5/10 过；**USB 设备在构建后掉线，未上真机**（WebView 宿主页 origin、iframe 桥、resize、CookieManager、FullSurface 均未验）。
+12-19 18:10–18:35：**S2 卡片表面首批代码落地（真机待验）+ 原生界面按「新暖纸」1:1 重绘**。要点：表面用系统 WebView（桌面同 Chromium 内核，S0 已验）；`messages.blocks[]` 的包卡（packageRef）PUT 拿 documentPath；宿主页 assets/surface_host.html + bridge token；InlineCard/CardFullSurface；afterIndex 是**页内下标**不是消息 id；能力字要返回字符串；initialState 注入宿主 localState。详见 `06-surfaces.md`「S2 实施记录」。审查发现的 M1–M5 已修，编译 + 单测 5/10 过。
+
+12-19 19:03：**S2 真机部分验证，然后暂停（转去做初始化）**。真机实测（BRE-AL80）：「新暖纸」会话列表/聊天页渲染正常（截图 `_lab/s2_list.jpg`、`_lab/s2_chat.jpg`）；重装重启后免登验证通过；`收到明白` 会话里 show_card 卡片出现在正确位置（tool_call 之后、助手回复之前），卡底/发丝边/4px 圆角/柔影/右侧展开钮都对，**但卡片内容区空白**。logcat：iframe 的 load 事件已触发、宿主页与卡片文档均 200（唯一 403 是浏览器自讨的 /favicon.ico）；本地 Chrome 用同一宿主页 + 卡片文件能正常渲染（伪图占位、标题、正文可见），所以问题在 Android WebView 侧（疑似 sandbox iframe 渲染或消息桥/尺寸）。已加诊断并构建 APK（未安装）：debug 包 `WebView.setWebContentsDebuggingEnabled(true)` 可用 CDP 看 iframe 内部；宿主页上报 iframe rect / window 尺寸 / dpr / 收到的每一条卡片消息，宿主页 `window.onerror` 也回传。另：USB 掉线极频繁（上线几分钟即消失），是这轮验证停滞的主因。
+
+**季决定（19:03）：先停下 1:1 复刻界面，转去做「初始化」（M1 遗留：全新安装的初始密码 / 模型配置，原打算放新外壳做）；保存工作后新开会话继续。** 下一步建议：先读 `docs/04-handoff.md` 本段 + `docs/06-surfaces.md`「S2 实施记录」，初始化定义看 `04-handoff.md` 前面 M1 验收第 1 条与 `milestones/M1-shell.md`。
 
 ## 目录
 
