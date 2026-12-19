@@ -254,3 +254,21 @@ iframe URL 查询参数：`hana-host-origin`、`hana-theme`、`hana-css`、`plug
 2. 最小应答集（InlineCard）：`card:sizing-mode`（→ `content`）、`state.get`/`state.set`（本地确认，内存里按卡片实例存）、`data.get`、`host.capabilities`、`link.open`、`click` 外链的 `net.request-access`（可先一律拒）。收到 `hana.card-resize` 改 iframe 高度。`hana.card-state-snapshot-request` 在要把卡拓出/克隆时发。
 3. 宿主发 `hana.card-ping` 只能是裸字符串；`hana.card-keyboard-active` 在软键盘弹出时可以发 `{active:true}`。
 4. `state.set` 的「不落宿主存储」意味着：宿主若要在页面重载后恢复卡片状态，只能自己留快照（本地层）。
+
+## S2 实施记录：卡片表面（2026-12-19 傍晚）
+
+- **渲染内核：表面用系统 WebView（不是 GeckoView）**。理由：桌面是 Electron（Chromium），系统 WebView 同内核，卡片才能渲染得 1:1；S0 已在真机 Android 12 WebView 114 上验过真卡片 + postMessage 桥；GeckoView 没有 `addJavascriptInterface`，桥要绕 WebExtension，成本高。代价：WebView 版本不可控（老设备偏旧），插件页若是 Vite ESM 需较新 WebView（未验）。整页 `/mobile/` 仍用 GeckoView 回退。这是对 ADR-0008 原倾向的局部偏离，插件页出兼容问题再复议。
+- **协议补充（1.5.118-beta，手机 20143，样本 `_lab/probe_card_pkg.html`、`_lab/probe_card_reg.mjs`）**：
+  - `messages.blocks[]` 的 `interactive_card` 有两形态：
+    - 包卡（本次实测）`{type, cardId, title, packageRef:{fileId, sessionId, sessionPath, entryName}, recipeName, …}`，**没有 code**；`afterIndex` = 页内消息下标（0-based；服务端分页后把 afterIndex 重基为页内相对值，不是消息的绝对 id——样本 startIdx=0 才恰好与 id 相等；>50 条的会话会错位，已改用数组下标）；`sourceIndex`=47 是原始流序号。
+    - 代码卡 `{type, cardId, title, code, …}`。
+  - 注册包卡 `PUT /api/cards/:cardId {fileId, sessionId, sessionPath, title, varsCss}` → `{ok:true, kind:"package", documentPath:"/api/cards/:id/t/<ticket>/", mobileResourceProtocol:1, initialState, toolBindings, …}`；文档 GET 约 97 KB，CSP 放行卡片自己的 base。代码卡 `PUT {code,title,varsCss}` 无 documentPath → 直接用 `/api/cards/:id`。
+  - `varsCss` 照桌面 InteractiveCard 的 THEME_VARS，带新暖纸主题变量（`HanaClient.HANA_CARD_VARS_CSS`）：bg #F5EFE4、bg-card #FBF7EE、sidebar-bg #EFE8DB、text #2A2622、text-muted #6B6158、border #D8CFBE、accent #537D96、green #4A6B4A、danger #8B2C1F、radius-chat-card 4px、space-xs/sm/md/lg 等。
+- **客户端（hana-go-app）**：
+  - `Models.kt` 加 `CardBlock`（含 `isPackage`）；`HanaClient.parseBlocks`、`registerCard`（返回 `CardDocument{path, initialStateJson}`，`absoluteUrl` 校 host+port 防止跳外域）、`cookies()`、`baseUrl`。
+  - `ChatController`：`ChatItem.Card`；`historyToItems` 把块按 `afterIndex` 页内下标插到对应消息之后（对不上任何消息的归末尾，不丢）；`cardDocument()` 后台 PUT，结果按 cardId 缓存（滚回来不重 PUT）。
+  - `assets/surface_host.html`：宿主页模板（`__CARD_URL__` / `__SIZING_MODE__` / `__INITIAL_STATE__` / `__BRIDGE_TOKEN__` 由原生替换）。拓扑：WebView `loadDataWithBaseURL(baseUrl + "/")` 载宿主页，里面 `<iframe sandbox="allow-scripts">` 指向卡片文档。能力应答：`host.capabilities` 的能力字按桌面真实枚举返回**字符串**（`state:'available'`、`invoke:'requires_host'`、`openLink:'available'` 等；清单模板卡会直接读 `capabilities.state !== 'available'` 然后自毁）；`state.get`/`state.set`（初值用 PUT 返回的 `initialState` 填，只存本页内存，不落宿主存储）、`data.get` 回 `CARD_HOST_DATA_REQUIRES_HOST`（让卡保留内嵌快照）、`link.open` 只放行 http/https、`emit`/`track` 透传 native；`tool.invoke` / `run.*` / `net.request-access` 拒绝；失败信封带 `result:{}`。收到 `hana.card-resize` 设 iframe 高（封顶 900）并 `HanaSurface.onEvent(token, json)` 通知原生（一次性随机 token 校验，卡 iframe 是 opaque origin 读不到它）；load 后发裸字符串 `hana.card-ping`（0/120/500 ms 三发）。另挂 `window.HanaSurfaceHost`（ping / setKeyboardActive / snapshot）留给以后。
+  - `SurfaceUi.kt`：`InlineCard`（桌面 InteractiveCard 样式：bg-card #FBF7EE、0.5px #D8CFBE 边、4px 圆角、1dp 柔影；「⤢」展开按钮放在卡片外侧 22dp 列，不挡卡片交互）；`CardFullSurface`（全屏 Dialog、viewport 模式 WebView、44dp 顶栏返回 + 标题）；`HanaWebSurface`（CookieManager 同步 hana_session/hana_device + `setAcceptThirdPartyCookies(true)`、只拦截非本机 URL 走外链且 `openExternal` 再校 http/https、处理 `onRenderProcessGone` 不让渲染进程崩掉整个 App、`update` 按 hostHtml 变更重载、`onRelease` 时摘接口/停载/销毁）。
+  - **视觉 1:1**：新增 `HanaTheme.kt`（「新暖纸」token，来自 `desktop/src/themes/new-warm-paper.css` + `styles.css`），`ChatUi.kt` 全面重绘：登录页（纸底、2px 方圆角输入框、印章青蓝按钮）、会话列表（sidebar 底 #EFE8DB、44dp 顶栏、6dp 连接点）、聊天页（44dp 顶栏、user 气泡 rgba(0,0,0,0.045) 8×16 内边距 4px 圆角右对齐、assistant 无气泡衬线 15sp/26sp 浓墨、思考/工具折叠、composer 圆角 6dp（--radius-chat-surface）bgCard 壳 + 30dp 方圆角 accent 发送钮、输入 16sp、会话行 2px 圆角 13sp 标题）、纸色系统栏。「1:1」以 oh_ref 里的桌面 CSS 为准；聊天顶栏在桌面源码里无直接对照（桌面是 titlebar + 消息头像行），属手机版式。
+- **待做**：插件 page / widget / 设置 tab 接入（同一 WebSurface + plugin SDK 封包桥）；InlineCard 的 `hana.card-action` 交互回传（目前只留口子，未实现）；审批条；断线重连；S3 池化。
+- **未验**：以上代码编译 + 单测过（ChatControllerTest 5、Parse 10），**真机复验未做**（构建后 USB 设备掉线）。待验证项：WebView 宿主页 origin / iframe 桥往返 / resize 高度 / CookieManager / FullSurface 实际渲染。
