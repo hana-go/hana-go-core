@@ -26,6 +26,11 @@
 - 历史：`GET /api/sessions/messages?path=&sessionId=` → `{messages[{id,entryId,role,content,displayText?,thinking,timestamp,toolCalls?}], blocks, todos, hasMore, sessionFiles, revision}`。assistant 的 `content` 带 `<mood>…</mood>` 前缀（展示要剥）；`toolCalls[] = {id,name,args,status,success,error}`。
 - 已知：容器里 `exec_command` 因无 bwrap 报 `EXEC_COMMAND_EXIT_NONZERO`（M1 已知缺口），`ls` 等其他工具正常。
 
+12-19 17:55–18:00：**S1 第 3 步完成（原生消息流）**。真机实测全链路（不触发审批的工具轮；审批条仍未做）：登录页（密码输入）→ 会话列表（标题/条数/时间/连接点、「网页版」入口退回 GeckoView 整页）→ 聊天页（LazyColumn，用户气泡 / 助手文本 / 思考折叠可展开 / 工具块可展开显示 args 与 error）→ 输入框发消息 → 实时流式（气泡即时出现、「正在回复…」、工具块转完成）→ 整轮结束后拉服务器历史替换本地流式积累。截图 `_lab/s1_ui_list.jpg`、`s1_ui_chat.jpg`、`s1_ui_stream1.jpg`、`s1_ui_stream2.jpg`、`s1_ui_fold.jpg`。代码：`ChatController.kt`（状态机 + 事件归并 + 历史映射）、`ChatUi.kt`（Compose 界面 + `PrefsCookiePersistence`），`HanaClient` 加 `CookiePersistence`（登录 cookie 落 SharedPreferences；同进程第二个 client 复用已由活体测试验证，真机杀进程重开免登待复验）、`windowSoftInputMode=adjustResize`。单测：ChatControllerTest 4 条 + 解析 9 条 + 活体 2 条（含 cookie 落盘验证）。
+
+真机踩到的坑：华为 EMUI 在密码框获得焦点/输入期间整个窗口禁止截屏（`screencap` 输出 0 字节，uiautomator dump 仍可用，离开登录页即恢复）——自动化验证登录页要看 uiautomator dump，不要靠截图。
+**S1 剩余（未做）**：审批条（原生审批 UI，还没有模拟审批的样本事件）；断线重连 / `resume_stream`（刷新后接上正在进行的流）；「新建会话」被 403 堵住（密码登录无 sessions.create）；附件上传仍只能走「网页版」。
+
 ## 目录
 
 ```text
@@ -70,14 +75,14 @@ D:\project\software\hana-go\          容器，不是仓库
 
 0. ~~最小壳（12-05）~~、~~PRoot 进壳 + arm64 真机（12-19）~~、~~前台服务（12-19 下午）~~、~~杀后台恢复与息屏 30 分钟（12-19 16:00）~~ 已完成。
 1. ~~首次解压进度提示~~；~~上传图片与 workbench 回归~~ 已完成 16:40–17:00（工作台文件查看通过；上传图片修了壳的文件选择器）。只剩首次解压进度提示。
-2. ~~S0~~ 已完成（见 `06-surfaces.md` 附二与「S0 实测」）。UI 框架已定：**Jetpack Compose**（`06-surfaces.md`「8. UI 框架选型」：BOM 2026.06.01 + activity-compose 1.10.1 + kotlin.plugin.compose 2.4.21，实测工程 `_lab/composecheck`，真机渲染过）。**S1 进行中**：Compose 入口（`b3450c9`）与会话数据层 `HanaClient`（登录 / 会话列表 / 历史消息 / WS 事件流 / 发 prompt）已完成并真机验证。下一步 S1 第 3 步「消息流 Composable」：会话列表 → 消息流（`LazyColumn(key=)`，text_delta/thinking/tool 折叠）→ 输入框 → 审批条；协议细节见上面 12-19 17:30–17:55 段。
+2. ~~S0~~ 已完成（见 `06-surfaces.md` 附二与「S0 实测」）。UI 框架已定：**Jetpack Compose**（`06-surfaces.md`「8. UI 框架选型」：BOM 2026.06.01 + activity-compose 1.10.1 + kotlin.plugin.compose 2.4.21，实测工程 `_lab/composecheck`，真机渲染过）。**S1 主体完成**：Compose 入口（`b3450c9`）、会话数据层 `HanaClient`（`ca7176c`）、原生消息流（登录/会话列表/聊天/流式/思考与工具折叠/输入框）已完成并真机验证。S1 尾巴（审批条、断线重连、新建会话限制、附件）见上面 12-19 17:55–18:00 段；M2 下一步是 **S2 表面容器 v1**（`SurfaceHost` + `WebSurface`，InlineCard / FullSurface，插件表面最小桥）。
 3. node-pty（arm64）编译；bubblewrap 已确认用不了，只能等前端/服务端换沙盒实现。
 4. arm64 下其它能力回归（卡片、文件、终端等）。
 
 ## 最新提交
 
-- `hana-go-core`：`b0f4289` S0 表面桥协议附录 → `85fc650` M1 实测入档 → `f567684` M2 规划（06-surfaces.md、ADR-0011）→ `ccca964` roadmap 同步 → `c3c96af` 上云 → `a1a9e60` 交接更新 → `a7591a8` M1 第 4 条收尾（workbench 与上传图片）→ `4a5d5c8` S0 收尾（四段宿主脚本文档 + 三项内核试验实测）→ 本笔（UI 选型定 Jetpack Compose，向 S1 开工交接）。
-- `hana-go-app`：`7e6eb8a` CI 改用 runner 自带 SDK（build-apk 已跑绿，artifact 427 MB）→ `f3f29c9` 壳补 GeckoView 文件选择器（onFilePrompt + content URI 转存 file://）→ `b3450c9` S1 引入 Jetpack Compose 与启动/Web 组合树 → 本笔 S1 会话数据层（HanaClient + HanaEvent + 单测）。
+- `hana-go-core`：`b0f4289` S0 表面桥协议附录 → `85fc650` M1 实测入档 → `f567684` M2 规划（06-surfaces.md、ADR-0011）→ `ccca964` roadmap 同步 → `c3c96af` 上云 → `a1a9e60` 交接更新 → `a7591a8` M1 第 4 条收尾（workbench 与上传图片）→ `4a5d5c8` S0 收尾（四段宿主脚本文档 + 三项内核试验实测）→ `5af057e` UI 选型定 Jetpack Compose → `fb26cb5` 交接（S1 数据层 + 1.5.118 协议）→ 本笔（S1 原生消息流实跋与审查修补记录）。
+- `hana-go-app`：`7e6eb8a` CI 改用 runner 自带 SDK（build-apk 已跑绿，artifact 427 MB）→ `f3f29c9` 壳补 GeckoView 文件选择器（onFilePrompt + content URI 转存 file://）→ `b3450c9` S1 引入 Jetpack Compose 与启动/Web 组合树 → `ca7176c` 会话数据层（HanaClient + HanaEvent + 单测）→ 本笔 S1 原生消息流（ChatController + ChatUi + cookie 落盘）。
 - 两仓 `main` 与 origin 同步，工作区干净。
 
 ## 环境
