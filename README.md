@@ -22,7 +22,7 @@ dsh-go 已经证明了两件事：Android 上可以跑一个完整的 Linux 用�
 | `hana-go-app` | Android App（纯 Kotlin + GeckoView），自带 PRoot 引擎 | 已建（最小壳 + arm64 真机跑通；保活/输入框待做） |
 | `hana-go-engine` | Hana server 的 arm64 构建流水线与补丁 | 待建 |
 
-父目录 `D:\project\software\hana-go` 不是仓库，只做容器。多仓库用 `hana-go.code-workspace` 一起打开。
+父目录（多仓工作区容器）不是仓库，只做容器。多仓库用 `hana-go.code-workspace` 一起打开。
 
 ## 读什么
 

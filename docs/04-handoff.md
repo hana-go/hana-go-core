@@ -10,7 +10,7 @@
 
 12-06 的 `ptrace(TRACEME): Permission denied` 已查清：雷电 9 内核对 uid ≥ 10000（应用 uid 区间）的进程一律拒绝 `PTRACE_TRACEME`（9999 行，10000 及以上不行；SELinux/seccomp/caps 均无关），真机 app 进程里 TRACEME 正常。所以 PRoot 验证只能在真机上做，雷电不能再用来跑引擎。
 
-12-19 下午又做了：前台服务（`HanaEngineService`，HOME 后 30 秒仍在线）；把 base tar 里两条硬链接展开成普通文件（Android 12 的 toybox tar 在 app 里建不了硬链接）；fresh install 重测（37 秒到 server-info）。剩下的：`bubblewrap` 用不了（手机内核 `unshare(CLONE_NEWUSER)` 返回 EINVAL，没开 user namespaces）、`node-pty` 未编。15:25 用户拔掉 USB 后用手机界面直接打字对话成功（自我介绍 + 「看看工作区」触发了 4 次思考・6 项操作，见 M1-shell）。真机 adb 路径 `C:\Android\sdk\platform-tools\adb.exe`（不在 PATH）。
+12-19 下午又做了：前台服务（`HanaEngineService`，HOME 后 30 秒仍在线）；把 base tar 里两条硬链接展开成普通文件（Android 12 的 toybox tar 在 app 里建不了硬链接）；fresh install 重测（37 秒到 server-info）。剩下的：`bubblewrap` 用不了（手机内核 `unshare(CLONE_NEWUSER)` 返回 EINVAL，没开 user namespaces）、`node-pty` 未编。15:25 用户拔掉 USB 后用手机界面直接打字对话成功（自我介绍 + 「看看工作区」触发了 4 次思考・6 项操作，见 M1-shell）。adb 不在 PATH（Android SDK platform-tools 里）。
 
 12-19 傍晚：M1 验收第 2、3 条实测通过（force-stop 后重开 21.8 s 恢复；息屏 30 分钟 Dozing 仍 200，见 M1-shell 16:00 节）。16:40–17:00 第 4 条收尾：工作台文件查看通过（手机界面工作室列表→打开 md 预览）；上传图片查出壳里缺 GeckoView `PromptDelegate.onFilePrompt`，补上并把 content URI 转存成 `file://` 后通过（附件→系统选择器→图片进消息→DeepSeek Flash 看图回答，见 M1-shell 16:40 节）。M2 技术规划写完：`docs/06-surfaces.md`（原生宿主 + Web 表面，ADR-0011）+ 附录（S0 核实的插件桥协议）。S0 开工：手机实测 `POST /api/web-auth/login` → `PUT/GET /api/cards/:id` 正常；但 1.5.118-beta 的卡片文档比 main 分支丰富（4 段 host script、CSP 放行 base URL、更多消息名），笔记在 `_lab/s0_notes.md`，样本 `_lab/probe_card.html`。
 
@@ -35,14 +35,14 @@
 
 12-19 19:03：**S2 真机部分验证，然后暂停（转去做初始化）**。真机实测（BRE-AL80）：「新暖纸」会话列表/聊天页渲染正常（截图 `_lab/s2_list.jpg`、`_lab/s2_chat.jpg`）；重装重启后免登验证通过；`收到明白` 会话里 show_card 卡片出现在正确位置（tool_call 之后、助手回复之前），卡底/发丝边/4px 圆角/柔影/右侧展开钮都对，**但卡片内容区空白**。logcat：iframe 的 load 事件已触发、宿主页与卡片文档均 200（唯一 403 是浏览器自讨的 /favicon.ico）；本地 Chrome 用同一宿主页 + 卡片文件能正常渲染（伪图占位、标题、正文可见），所以问题在 Android WebView 侧（疑似 sandbox iframe 渲染或消息桥/尺寸）。已加诊断并构建 APK（未安装）：debug 包 `WebView.setWebContentsDebuggingEnabled(true)` 可用 CDP 看 iframe 内部；宿主页上报 iframe rect / window 尺寸 / dpr / 收到的每一条卡片消息，宿主页 `window.onerror` 也回传。另：USB 掉线极频繁（上线几分钟即消失），是这轮验证停滞的主因。
 
-**季决定（19:03）：先停下 1:1 复刻界面，转去做「初始化」（M1 遗留：全新安装的初始密码 / 模型配置，原打算放新外壳做）；保存工作后新开会话继续。** 下一步建议：先读 `docs/04-handoff.md` 本段 + `docs/06-surfaces.md`「S2 实施记录」，初始化定义看 `04-handoff.md` 前面 M1 验收第 1 条与 `milestones/M1-shell.md`。
+**决定（19:03）：先停下 1:1 复刻界面，转去做「初始化」（M1 遗留：全新安装的初始密码 / 模型配置，原打算放新外壳做）；保存工作后新开会话继续。** 下一步建议：先读 `docs/04-handoff.md` 本段 + `docs/06-surfaces.md`「S2 实施记录」，初始化定义看 `04-handoff.md` 前面 M1 验收第 1 条与 `milestones/M1-shell.md`。
 
 12-19 19:10–19:30：**初始化定案 + 骨架落地（ADR-0012，`docs/design/onboarding.md`）**。方案：前端接管（壳 = 桌面客户端的位置），状态归壳，loopback token 鉴权（不再是密码/cookie）。真机还没验证（BRE-AL80 没插线）。
 
 - 鉴权：`HanaClient(baseUrl, token)` 去掉 password login / cookie 持久化，REST 一律 `Authorization: Bearer <token>`；卡片 WebView 靠 `POST /api/web-auth/login {credential: token}` 换 `hana_session` cookie。`ChatController` 的 `Phase.Login` 退役（改 `Failed` + 重试），`ChatUi` 删登录页、「网页版」入口暂时隐去（无密码后 `/mobile/` 登录页走不通）。
 - 流程：`InitFlow`（`InitUi.kt`）+ `InitPrefs`（`welcome_seen` / `pending_welcome` / `setup_step` / `key_skipped` / `theme_mode`）；`EngineHost` 新增 `phase`（INSTALLING/STARTING/READY/ERROR）、`installProgress`、`freshInstall`；`RuntimeInstaller` 加了拷贝 + tar 解包进度（gzip ISIZE 估算）。页面：欢迎（仅全新安装）→ 外观（新暖纸/青夜/跟随系统，`HanaTheme` 改 state 驱动）→ 身份（称呼/助手名/记忆 + locale）→ 接模型（预设 + 自定义 → test → fetch-models → 写 agent config / preferences models）→ 等待/收尾（`POST /api/preferences/setup-complete`）。
 - 门禁（InitFlow 内）：`setupComplete` 在 `preferences.json` → 首页；断点 `setup_step` → 回那页；没完成没断点 → 有 `models.chat` 就补记完成（旧安装升级即走这条）→ 首页，没有 → 接模型页。新装首次解压时 `pendingWelcome` 置位，欢迎页只出现一次。
-- 验证：`compileDebugKotlin` 与 `testDebugUnitTest` 通过（JDK17，`JAVA_HOME=D:\path\Java\JDK17`）。**未做真机验证**：token 能否读到、`web-auth/login {credential}` 能否换 cookie、`PUT /api/agents/:id/config` / `providers/test` / `fetch-models` / `setup-complete` 的实际响应、全新安装全流程。`HanaClientLiveTest` 改读 `HANA_LIVE_TOKEN`（旧密码方式删了）。
+- 验证：`compileDebugKotlin` 与 `testDebugUnitTest` 通过（JDK17，`JAVA_HOME` 指向 JDK17）。**未做真机验证**：token 能否读到、`web-auth/login {credential}` 能否换 cookie、`PUT /api/agents/:id/config` / `providers/test` / `fetch-models` / `setup-complete` 的实际响应、全新安装全流程。`HanaClientLiveTest` 改读 `HANA_LIVE_TOKEN`（旧密码方式删了）。
 - S2 卡片内容空白的诊断 APK 改动还在（未提交的 `SurfaceUi` 诊断日志那笔已在 `2d75919`）；这条尾巴仍在队列里。
 
 12-19 19:28–21:20：**x86_64 虚拟机测试台搭起来，全链路跑通**（详录 `docs/milestones/M1-x64-vm.md`）。
@@ -60,7 +60,7 @@
 ## 目录
 
 ```text
-D:\project\software\hana-go\          容器，不是仓库
+hana-go\                             容器，不是仓库
   hana-go.code-workspace              多仓库工作区
   _lab\                               实验产物（不入库）：截图、deb、rootfs、prootx.c、clean_payload.py
   _lab\arm64\                         arm64 原料与脚本：build_rootfs_arm64.py、hana-server（arm64 node_modules）
@@ -69,7 +69,7 @@ D:\project\software\hana-go\          容器，不是仓库
   hana-go-app\                        仓库 #2：Kotlin 壳（远端 github.com/hana-go/hana-go-app）
 ```
 
-参考副本：`D:\Hanako-workspace\dsh-go`（dsh-go 的 sparse clone，目前只有根文件，sparse 未展开）。它是只读参考，不要在它里面开发。
+参考副本：工作区外的 `dsh-go`（dsh-go 的 sparse clone，目前只有根文件，sparse 未展开）。它是只读参考，不要在它里面开发。
 
 ## 已确认的事实
 
@@ -84,7 +84,7 @@ D:\project\software\hana-go\          容器，不是仓库
 - 雷电 9 的 App 侧：targetSdk 28，jniLibs 开 `useLegacyPackaging`，proot 伪装成 `libproot.so` 放 jniLibs，wrapper 是自编的 `libprootx.so`（`tools/prootx.c`）。
 - 雷电 9 内核对 uid ≥ 10000 的进程拒绝 `PTRACE_TRACEME`（实测边界 9999 → 10000）；真机（BRE-AL80，Android 12，untrusted_app_27，Seccomp 2）TRACEME ok。
 - 真机产物：GeckoView `geckoview-arm64-v8a:143.0.20250908174027`，`ndk.abiFilters += "arm64-v8a"`；arm64 PRoot = Termux 5.1.107.105 aarch64；arm64 hana-server = 同一 1.5.118-beta + `npm ci --os=linux --cpu=arm64 --libc=glibc` + better-sqlite3 `node-v137-linux-arm64` 预编译；node-pty 未编。
-- 手机 rootfs 的 `/root/.hanako` 里已送入本机的 models.json / provider-catalog.json / model-catalog current.json，`agents/hanako/config.yaml` 的 `models.chat` 设为 deepseek / deepseek-flash；local-user-auth.json 用测试密码 `hana-go`（同 M0，仅该手机容器）。
+- 手机 rootfs 的 `/root/.hanako` 里已送入本机的 models.json / provider-catalog.json / model-catalog current.json，`agents/hanako/config.yaml` 的 `models.chat` 设为 deepseek / deepseek-flash；local-user-auth.json 曾用测试口令（仅该手机容器；密码登录机制现已退役）。
 
 ## 未验证 / 已知缺口（当作假设）
 
@@ -114,8 +114,8 @@ D:\project\software\hana-go\          容器，不是仓库
 ## 环境
 
 - 系统：Windows 10.0.26200，pwsh 7.6
-- 工作目录：`D:\project\software\hana-go`
-- adb：`C:\Android\sdk\platform-tools\adb.exe`（不在 PATH）
+- 工作目录：`hana-go` 工作区
+- adb：Android SDK platform-tools 里的 adb（不在 PATH）
 - 真机：`BRE-AL80`，Android 12，arm64-v8a，1224x2700（override 1020x2250）。发布前回归用（USB 极易掉）。
 - x86_64 虚拟机测试台：VirtualBox 7.2.6 `BlissOS15`（Android 12L / SDK 32，x86_64，`adb connect 127.0.0.1:5599`），`_lab\vm\`，启动脚本 `boot_bliss.ps1`、快照 `m1-x64-onboarded-20261219`。日常验证优先用它（见 `milestones/M1-x64-vm.md`）。
 - 雷电模拟器 9：Android 9 / x86_64。只能用来测 GeckoView 壳（PRoot 被内核准封，见 M1-shell 12-19 节）。

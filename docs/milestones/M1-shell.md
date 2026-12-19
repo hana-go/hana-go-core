@@ -11,7 +11,7 @@
 
 | 项 | 值 |
 |---|---|
-| 目录 | `D:\project\software\hana-go\hana-go-app`（独立仓库） |
+| 目录 | `hana-go-app`（独立仓库） |
 | 语言 | Kotlin |
 | AGP | 8.7.3 |
 | Gradle | 8.9 |
@@ -129,7 +129,7 @@ proot error: execve("/usr/bin/env"): Permission denied
 1. `adb install -r` 成功；首次启动复制 asset → toybox tar 解压（有两条 `can't link ... Permission denied` 的硬链接，perl/gunzip，无碍）→ `[install] 完成`。耗时约 1 分钟量级。
 2. PRoot 启动，`/opt/node/bin/node bootstrap.js`（arch=arm64）→ Hana server ready，端口 37244。
 3. GeckoView 加载 `http://127.0.0.1:37244/mobile/` → 登录页。
-4. server 首启生成 `users.json`（Local User）但没设置密码。用 `_lab/make_local_auth.js` 按 `local-user-auth.json` 的格式（scrypt-sha256，N=16384 r=8 p=1，64 字节）写一条凭据（测试密码同 M0 的 `hana-go`，只在该手机容器里），经 `run-as com.hanago.app` 写进 rootfs 的 `/root/.hanako/`。屏幕上填 `Local User` / 密码 → 登录成功，进入主界面。
+4. server 首启生成 `users.json`（Local User）但没设置密码。用 `_lab/make_local_auth.js` 按 `local-user-auth.json` 的格式（scrypt-sha256，N=16384 r=8 p=1，64 字节）写一条凭据（测试口令，只在该手机容器里），经 `run-as com.hanago.app` 写进 rootfs 的 `/root/.hanako/`。屏幕上填 `Local User` / 密码 → 登录成功，进入主界面。
 5. 把本机的 `models.json`、`provider-catalog.json`、`model-catalog-v2/current.json` 拷进手机的 `/root/.hanako/`，把 `agents/hanako/config.yaml` 的 `models.chat` 改成 `{provider: deepseek, id: deepseek-flash}`，force-stop 后重开 → 界面显示「DeepSeek Flash」。
 6. 经 `adb forward tcp:38999 tcp:37244` 用 PC 上的 `bundle/cli.js` 对手机服务发 `In one short sentence, what is 1+1?`：服务日志 `[deepseek reasoning] event=message_end ... model=deepseek-flash stopReason=stop`，会话文件里有 user + assistant 两条，回复「1+1 equals 2.」。手机屏幕上的对话页同步显示出问答与 MOOD 块（`_lab/phone_final.png`）。
 

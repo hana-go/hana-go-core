@@ -14,7 +14,7 @@
 | 项 | 值 |
 |---|---|
 | 宿主 | i5-13400（16 逻辑核）/ 31.8 GB；D: 原空闲 ~68 GB |
-| VirtualBox | 7.2.6r172322（`C:\Program Files\Oracle\VirtualBox\VBoxManage.exe`） |
+| VirtualBox | 7.2.6r172322（`VBoxManage`） |
 | VM | `BlissOS15`，UUID `5f520257-31fc-40ce-927c-e6a4ecdab869`，basefolder `_lab\vm` |
 | 配置 | 6144 MB / 4 vCPU / vram 128 / vmsvga / accelerate3d off / usbtablet / ps2 键盘 / 音频关 / nic1 NAT |
 | 磁盘 | VDI 16 GB `_lab\vm\BlissOS15\BlissOS15.vdi`，SATA port0 |
@@ -24,7 +24,7 @@
 | 分辨率 | 1024×768（软件渲染，nomodeset 帧缓冲；PC_MODE 下 app 是窗口态，不是全屏） |
 | 快照 | `m1-x64-onboarded-20261219`（UUID `164ed7df-0ff3-41a2-823a-0ba8e51a7eb4`，带运行状态） |
 
-镜像下载走季的 PCL2（多线程，SourceForge 直链），校验 sha256 后放 `D:\temp-files\from-PCL\`。
+镜像下载走本机的 PCL2（多线程，SourceForge 直链），校验 sha256 后放本地下载目录。
 
 ## GRUB 启动坑（重要，冷启动必看）
 

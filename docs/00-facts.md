@@ -73,7 +73,7 @@ PRoot Ubuntu 24.04 用户态
 - Windows 10.0.26200，pwsh 7.6
 - 无 Docker；WSL 未安装
 - Hana server 由 Electron 拉起，本机 42527 正在服务
-- dsh-go 参考副本：`D:\Hanako-workspace\dsh-go`（`--depth 1 --filter=blob:none --sparse`，sparse 尚未成功展开，只有根文件）
+- dsh-go 参考副本：工作区外的 `dsh-go`（`--depth 1 --filter=blob:none --sparse`，sparse 尚未成功展开，只有根文件）
 - 雷电模拟器 9：Android 9 / SDK 28 / x86_64 / kernel 4.4.146 / 6 vCPU / 6 GB；SELinux Permissive、ptrace_scope 无限制、adbd 不能 root
 
 ## 模拟器实测（2026-12-05）
