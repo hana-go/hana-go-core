@@ -17,7 +17,7 @@
 - [x] 能完成一次消息往返（模型可走任意 provider）
 - [x] 记录实际内存占用与冷启动时间
 
-progress（2026-12-19 更新）：x86_64 模拟器（雷电 9）与 arm64 真机（BRE-AL80）均已达成全部四项。x64 数据见 `docs/milestones/M0-x64.md`；arm64 见 `docs/milestones/M1-shell.md` 的 12-19 节。CI 目前只打 APK（rootfs 产物走 release asset），engine 构建脚本已入 `hana-go-engine`（`scripts/build_rootfs.py`、`sanitize_payload.py`），CI 未配。
+progress（2026-12-19 更新）：x86_64 模拟器（雷电 9）与 arm64 真机（BRE-AL80）均已达成全部四项。x64 数据见 `docs/milestones/M0-x64.md`；arm64 见 `docs/milestones/M1-shell.md` 的 12-19 节。CI 目前只打 APK（rootfs 产物走 release asset），engine 构建脚本已入 `hana-go-engine`（`scripts/build_rootfs.py`、`sanitize_payload.py`），CI `build-rootfs.yml` 已配（手动触发首跑绿；定时未启，产物待设备回归）。
 
 载体：GitHub Actions `ubuntu-24.04` runner（公开仓库免费），产物为 APK artifact（见 `.github/workflows/build-apk.yml`）。本机无 Docker/WSL。
 

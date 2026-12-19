@@ -16,6 +16,7 @@
 - **初始化（ADR-0012，`design/onboarding.md`）**：欢迎 / 外观 / 身份 / 接模型 / 等待，页面与状态归壳。x86_64 VM 冷装已跑通（顺带修了 `saveUtilityModels` 多传 `utility_large` 的 400）；**arm64 真机尚未复跑**。
 - **S2 卡片表面（真机半验）**：系统 WebView 宿主页 + iframe（ADR-0015）；InlineCard / CardFullSurface 已落地，视觉按新暖纸 1:1 重绘（`HanaTheme.kt`、`HanaUi.kt`）。真机（BRE-AL80）：卡片位置（tool_call 之后、助手回复之前）与外壳样式对，**内容区空白**；iframe load 已触发、宿主页与卡片文档 200、无 jsError，本地 Chrome 同宿主页 + 卡片文件渲染正常 → 问题在 Android WebView 侧。已加诊断（debug 远程调试 + 宿主页上报 iframe rect / window / 每条消息；APK 已构建未装）。未验：FullSurface、resize 换算、CookieManager 下卡内子资源、`state.set` 交互。详见 `06-surfaces.md`「S2 实施记录」。
 - **x86_64 虚拟机测试台（ADR-0013）**：VirtualBox 7.2.6 `BlissOS15`（Android 12L / SDK 32，x86_64），`adb connect 127.0.0.1:5599`，`_lab\vm\`；冷启动脚本 `boot_bliss.ps1`（需 GRUB 编辑追加 ` nomodeset HWACCEL=0`，有效因子未拆解）、快照 `m1-x64-onboarded-20261219`。**GRUB 参数未持久化**（guest 无 root）。日常验证优先用它，真机 BRE-AL80 做发布前回归（USB 极易掉）。雷电 9 只能测 GeckoView 壳（内核对 uid≥10000 的进程拒绝 PTRACE_TRACEME）。操作细节（唤醒、截图、boot_bliss.ps1 的 cold / snapshot 两种模式）见 `milestones/M1-x64-vm.md`。
+- **engine（hana-go-engine）**：仓已建（`c1826de`），CI `build-rootfs.yml`（`307dec3`，`workflow_dispatch`，`ubuntu-24.04-arm`）从 `liliMozi/openhanako` 源码（`main` 快照 `9a6cabf`）构建 full server 并打 rootfs；首跑 run `50504404506` 成功（约 2m15s，artifact 219.0 MB，server 自报 0.450.0）。**尚未在 VM/真机回归，未替换 app release 上的 1.5.118-beta payload；每日定时未启。**
 
 ## 会话协议实测要点（1.5.118-beta，脚本 `_lab/probe_s1_*.mjs`，样本 `_lab/s1_ws_probe*.jsonl`）
 
@@ -35,7 +36,7 @@ hana-go\                             容器，不是仓库
   _lab\                               实验产物（不入库）：截图、rootfs、prootx.c、探针工程、VM 镜像（隐私清理脚本的入库版是 `hana-go-engine/scripts/sanitize_payload.py`）
   hana-go-core\                       仓库 #1：文档（远端 github.com/hana-go/hana-go-core）
   hana-go-app\                        仓库 #2：Kotlin 壳（远端 github.com/hana-go/hana-go-app）
-  hana-go-engine\                     仓库 #3：引擎构建（rootfs 脚本 + pipeline 文档，远端 github.com/hana-go/hana-go-engine；2026-12-19 建，CI 未配）
+  hana-go-engine\                     仓库 #3：引擎构建（rootfs 脚本 + pipeline 文档，远端 github.com/hana-go/hana-go-engine；2026-12-19 建，CI 手动触发首跑绿、定时未启）
 ```
 
 参考副本：工作区外的 `dsh-go`（只读参考，不要在它里面开发）。事实清单在 `00-facts.md`。
@@ -46,7 +47,7 @@ hana-go\                             容器，不是仓库
 - adb：Android SDK platform-tools（不在 PATH）。
 - 真机：`BRE-AL80`，Android 12，arm64-v8a，1224x2700（override 1020x2250）；USB 极易掉，发布前回归用。容器 `/root/.hanako` 里已送入 `models.json` / `provider-catalog.json` / `model-catalog current.json`，`agents/hanako/config.yaml` 的 `models.chat` 设为 deepseek / deepseek-flash；`local-user-auth.json` 是测试口令（仅该手机容器，密码登录已退役）。
 - VM：`127.0.0.1:5599`（见上）。
-- GitHub：凭据在工作区外本地 secrets 目录的 `github_token.txt`（账号 ji-or-ji）；访问走本机 FastGithub，`curl` 已配 `--ssl-no-revoke`，`web_fetch` 读不了 GitHub，用 `curl`。组织 **`hana-go`**，公开仓库 `hana-go/hana-go-core`、`hana-go/hana-go-app`、`hana-go/hana-go-engine`，默认分支 `main`；CI：app 仓 `.github/workflows/build-apk.yml`（ubuntu-24.04 runner，从 release `v0.1.0-m1` 的 asset 取 `rootfs-arm64.payload` 再打 debug APK）；engine 仓 CI 未配。
+- GitHub：凭据在工作区外本地 secrets 目录的 `github_token.txt`（账号 ji-or-ji）；访问走本机 FastGithub，`curl` 已配 `--ssl-no-revoke`，`web_fetch` 读不了 GitHub，用 `curl`。组织 **`hana-go`**，公开仓库 `hana-go/hana-go-core`、`hana-go/hana-go-app`、`hana-go/hana-go-engine`，默认分支 `main`；CI：app 仓 `.github/workflows/build-apk.yml`（ubuntu-24.04 runner，从 release `v0.1.0-m1` 的 asset 取 `rootfs-arm64.payload` 再打 debug APK）；engine 仓 `.github/workflows/build-rootfs.yml`（ubuntu-24.04-arm，`workflow_dispatch`，从 openhanako 源码构建并打 rootfs）。
 - 本地 `assets/runtime/rootfs.payload` 现在是 x64 那份（358,339,295 B，gitignore）；回 arm64 构建记得换回 `_lab\arm64\rootfs-arm64.payload`。x86_64 切换要手改 `build.gradle.kts` 两行（abiFilters + geckoview 依赖）并换 payload，未做成 gradle 属性。
 - 版本：`versionName = 0.2.0-alpha-1.5.118-beta`（ADR-0014），`versionCode = 2`。三仓 `main` 与 origin 同步。
 
@@ -62,10 +63,11 @@ hana-go\                             容器，不是仓库
 ## 下一步（按顺序）
 
 1. S2 卡片内容区空白：装诊断 APK，用 CDP（`chrome://inspect` 或 adb forward devtools）看 iframe 内部布局 / 颜色 / 消息；对照本地 Chrome 正常那份找差异。尾巴清单见 `06-surfaces.md` S2 记录「待做 / 未验」。
-2. S1 尾巴：审批条（先要有模拟审批的事件样本）、断线重连 / `resume_stream`、新建会话（按 loopback token 重验创建路径）、附件上传（原生）。
-3. 初始化：arm64 真机复跑；VM 的 GRUB 参数持久化；x86_64 切换做成 gradle 属性。
-4. `node-pty`（arm64）编译；`bubblewrap` 用不了，只能等上游换沙盒实现。
-5. arm64 下其它能力回归（卡片、文件、终端等）。
+2. engine CI 产物回归：把 artifact `rootfs-arm64-payload`（0.450.0 源码构建）装进 VM/真机跑一轮（登录、模型、对话、show_card），与 1.5.118-beta 产物对比协议差异；通过后再替换 app release 的 rootfs-arm64.payload 并给 `build-rootfs.yml` 开 `schedule`。
+3. S1 尾巴：审批条（先要有模拟审批的事件样本）、断线重连 / `resume_stream`、新建会话（按 loopback token 重验创建路径）、附件上传（原生）。
+4. 初始化：arm64 真机复跑；VM 的 GRUB 参数持久化；x86_64 切换做成 gradle 属性。
+5. `node-pty`（arm64）编译；`bubblewrap` 用不了，只能等上游换沙盒实现。
+6. arm64 下其它能力回归（卡片、文件、终端等）。
 
 ## 别做的事
 

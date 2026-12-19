@@ -40,7 +40,7 @@
   - `hana-go-app`：fork 自 dsh-go 的客户端
 - 理由：引擎跟随 Hana 上游高频更新，App 跟随 dsh-go；两者发布节奏不同，分仓能独立打 tag、独立 CI。
 - 代价：跨仓版本对齐需要显式的兼容矩阵文件。
-- 2026-12-19 备注：`hana-go-app` 已按 ADR-0008 自建、不再是 fork。`hana-go-engine` 仓同日建仓（`hana-go/hana-go-engine`，首个提交 `c1826de`）：`scripts/build_rootfs.py`、`scripts/sanitize_payload.py`、`docs/pipeline.md`、`licenses/HanaAgent-LICENSE.txt`；CI / 每日产物未配（缺 Hana 服务端树的稳定公开来源），rootfs 产物仍挂 `hana-go-app` 的 release asset。
+- 2026-12-19 备注：`hana-go-app` 已按 ADR-0008 自建、不再是 fork。`hana-go-engine` 仓同日建仓（`hana-go/hana-go-engine`，首个提交 `c1826de`）：`scripts/build_rootfs.py`、`scripts/sanitize_payload.py`、`docs/pipeline.md`、`licenses/HanaAgent-LICENSE.txt`。CI `build-rootfs.yml` 随后补上（`307dec3`，`workflow_dispatch`，`ubuntu-24.04-arm`）：从 `liliMozi/openhanako` 源码（`main` 快照 `9a6cabf`）构建 full server 并打 rootfs，首跑 run `50504404506` 成功（约 2m15s，artifact 219.0 MB，version `0.450.0`）。**尚未在设备上回归，未替换 `hana-go-app` release 上的 1.5.118-beta payload；每日定时未启。**
 
 ## ADR-0006 前端分两段：先 PWA 后原生
 
