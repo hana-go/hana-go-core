@@ -93,3 +93,14 @@
   - 05-rules 第一条的限制从此解除；第二、三条（子代理审查、隐私检查）继续有效。ADR-0004 中「延后远端」的部分被本条取代。
 - 理由：判据达成；CI 用公开仓库免费 runner；产物走 release asset / artifact。
 - 代价 / 遗留：CI 目前只打 APK，rootfs 与 jniLibs 的构建脚本还在 `_lab`（未进仓库）；全新安装的初始密码还没做成自助流程（用户决定放到新外壳里做）。
+
+## ADR-0011 M2 架构：原生宿主 + Web 表面，卡片可换容器
+
+- 状态：已定（2026-12-19）
+- 结论：
+  - M2 起，壳分两层：原生宿主层（Kotlin：会话列表、消息流、输入、审批、设置框架）+ Web 表面容器（WebView：show_card 卡片、插件 page/widget/设置 tab）。
+  - 卡片的容器不止一种：InlineCard（时间线）、FullSurface（全屏）、FloatingCard（应用内浮窗）、OverlayCard（系统悬浮窗，先只做审批）、AppWidget（桌面小组件，可选）。内容与协议仍是服务器给的 `/api/cards/:id` 与插件 surface URL，不为浮窗单造协议。
+  - 详细规划见 `docs/06-surfaces.md`。
+- 理由：插件与卡片的 UI 是服务器产出的 HTML 表面（iframe + postMessage + 作用域 cookie），全用原生重画等于重写插件运行时并让插件作者改代码；整页 Web（M1）又保不住原生手势与手感。只重画宿主骨架，生态照旧。
+- 代价：宿主要自己实现一份表面桥（卡片 resize/ping、插件 SDK 若干能力）；渲染内核与池化策略要实测；多容器带来更多生命周期分支。
+- 复议条件：表面容器在真机上的性能或输入体验不可接受，或桥接成本失控。

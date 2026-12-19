@@ -41,7 +41,7 @@ progress（2026-12-19）：第 1 条达成（除初始密码/模型配置）；�
 
 ## M2 原生聊天（v0.2）
 
-目标：用原生 Kotlin 界面重写会话列表、消息流、审批，卡片内嵌 WebView（ADR-0008 已放弃 Flutter 与 dsh-go 的 `dsh_client`）。
+目标：用原生 Kotlin 界面重写会话列表、消息流、审批，卡片内嵌 WebView（ADR-0008 已放弃 Flutter 与 dsh-go 的 `dsh_client`）。技术规划与分步见 `docs/06-surfaces.md`（原生宿主 + Web 表面，ADR-0011）。
 
 关键决策点：
 - 新写 `hana_client` 对接 Hana 的会话/流式协议（原「是否保留 dsh_client」一问已随 ADR-0008 作废）
