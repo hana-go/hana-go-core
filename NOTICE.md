@@ -19,9 +19,16 @@
 
 ### Termux proot 等原生二进制（随 APK 分发）
 
-- 来源：Termux 的 `proot` 5.1.107.104、`libtalloc` 2.5.0、`libandroid-shmem` 0.7（x86_64 包）
+- 来源：Termux 的 `proot` 5.1.107.104（x86_64）、5.1.107.105（aarch64）、`libtalloc` 2.5.0、`libandroid-shmem` 0.7
 - 许可：proot GPL-2.0；talloc LGPL-3.0；android-shmem BSD-3-Clause
-- 义务：保留许可与来源说明；详见 `hana-go-app/tools/README.md`
+- 义务：保留许可与来源说明；对应源码可从 Termux 上游仓库获取；详见 `hana-go-app/tools/README.md`
+
+### GeckoView (Mozilla)
+
+- 来源：Mozilla GeckoView 143（`geckoview-arm64-v8a` / `geckoview-x86_64`，143.0.20250908174027），随 APK 分发
+- 许可：MPL-2.0
+- 用途：整页 `/mobile/` 的渲染内核（ADR-0008）；M2 表面容器改用系统 WebView（ADR-0015）
+- 义务：保留声明与修改说明
 
 ## 本项目
 

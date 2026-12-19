@@ -32,9 +32,10 @@
 ```text
 hana-go\                             容器，不是仓库
   hana-go.code-workspace              多仓库工作区
-  _lab\                               实验产物（不入库）：截图、rootfs、prootx.c、clean_payload.py、探针工程、VM 镜像
+  _lab\                               实验产物（不入库）：截图、rootfs、prootx.c、探针工程、VM 镜像（隐私清理脚本的入库版是 `hana-go-engine/scripts/sanitize_payload.py`）
   hana-go-core\                       仓库 #1：文档（远端 github.com/hana-go/hana-go-core）
   hana-go-app\                        仓库 #2：Kotlin 壳（远端 github.com/hana-go/hana-go-app）
+  hana-go-engine\                     仓库 #3：引擎构建（rootfs 脚本 + pipeline 文档，远端 github.com/hana-go/hana-go-engine；2026-12-19 建，CI 未配）
 ```
 
 参考副本：工作区外的 `dsh-go`（只读参考，不要在它里面开发）。事实清单在 `00-facts.md`。
@@ -45,9 +46,9 @@ hana-go\                             容器，不是仓库
 - adb：Android SDK platform-tools（不在 PATH）。
 - 真机：`BRE-AL80`，Android 12，arm64-v8a，1224x2700（override 1020x2250）；USB 极易掉，发布前回归用。容器 `/root/.hanako` 里已送入 `models.json` / `provider-catalog.json` / `model-catalog current.json`，`agents/hanako/config.yaml` 的 `models.chat` 设为 deepseek / deepseek-flash；`local-user-auth.json` 是测试口令（仅该手机容器，密码登录已退役）。
 - VM：`127.0.0.1:5599`（见上）。
-- GitHub：凭据在工作区外本地 secrets 目录的 `github_token.txt`（账号 ji-or-ji）；访问走本机 FastGithub，`curl` 已配 `--ssl-no-revoke`，`web_fetch` 读不了 GitHub，用 `curl`。组织 **`hana-go`**，公开仓库 `hana-go/hana-go-core`、`hana-go/hana-go-app`，默认分支 `main`；CI：app 仓 `.github/workflows/build-apk.yml`（ubuntu-24.04 runner，从 release `v0.1.0-m1` 的 asset 取 `rootfs-arm64.payload` 再打 debug APK）。
+- GitHub：凭据在工作区外本地 secrets 目录的 `github_token.txt`（账号 ji-or-ji）；访问走本机 FastGithub，`curl` 已配 `--ssl-no-revoke`，`web_fetch` 读不了 GitHub，用 `curl`。组织 **`hana-go`**，公开仓库 `hana-go/hana-go-core`、`hana-go/hana-go-app`、`hana-go/hana-go-engine`，默认分支 `main`；CI：app 仓 `.github/workflows/build-apk.yml`（ubuntu-24.04 runner，从 release `v0.1.0-m1` 的 asset 取 `rootfs-arm64.payload` 再打 debug APK）；engine 仓 CI 未配。
 - 本地 `assets/runtime/rootfs.payload` 现在是 x64 那份（358,339,295 B，gitignore）；回 arm64 构建记得换回 `_lab\arm64\rootfs-arm64.payload`。x86_64 切换要手改 `build.gradle.kts` 两行（abiFilters + geckoview 依赖）并换 payload，未做成 gradle 属性。
-- 版本：`versionName = 0.2.0-alpha-1.5.118-beta`（ADR-0014），`versionCode = 2`。两仓 `main` 与 origin 同步。
+- 版本：`versionName = 0.2.0-alpha-1.5.118-beta`（ADR-0014），`versionCode = 2`。三仓 `main` 与 origin 同步。
 
 ## 未验证 / 已知缺口（当作假设）
 

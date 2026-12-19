@@ -33,14 +33,14 @@
 
 ## ADR-0005 引擎与 App 分仓
 
-- 状态：已定（2026-12-05）；`hana-go-engine` 至今未建（见备注）
+- 状态：已定（2026-12-05）；`hana-go-engine` 于 2026-12-19 建仓（见备注）
 - 结论：
   - `hana-go-core`：文档、决策、脚本、可行性实验
   - `hana-go-engine`：Hana server 的 arm64 构建、补丁、每日产物
   - `hana-go-app`：fork 自 dsh-go 的客户端
 - 理由：引擎跟随 Hana 上游高频更新，App 跟随 dsh-go；两者发布节奏不同，分仓能独立打 tag、独立 CI。
 - 代价：跨仓版本对齐需要显式的兼容矩阵文件。
-- 2026-12-19 备注：`hana-go-app` 已按 ADR-0008 自建、不再是 fork；`hana-go-engine` 仓未建，引擎构建脚本仍在 `_lab`，rootfs 产物挂 `hana-go-app` 的 release asset。
+- 2026-12-19 备注：`hana-go-app` 已按 ADR-0008 自建、不再是 fork。`hana-go-engine` 仓同日建仓（`hana-go/hana-go-engine`，首个提交 `c1826de`）：`scripts/build_rootfs.py`、`scripts/sanitize_payload.py`、`docs/pipeline.md`、`licenses/HanaAgent-LICENSE.txt`；CI / 每日产物未配（缺 Hana 服务端树的稳定公开来源），rootfs 产物仍挂 `hana-go-app` 的 release asset。
 
 ## ADR-0006 前端分两段：先 PWA 后原生
 
@@ -94,7 +94,8 @@
   - CI：`hana-go-app/.github/workflows/build-apk.yml`（ubuntu-24.04 runner）：从 release `v0.1.0-m1` 的 asset 取 `rootfs-arm64.payload` → `gradlew :app:assembleDebug` → sha256 → artifact。rootfs 不进仓。
   - 05-rules 第一条的限制从此解除；第二、三条（子代理审查、隐私检查）继续有效。ADR-0004 中「延后远端」的部分被本条取代。
 - 理由：判据达成；CI 用公开仓库免费 runner；产物走 release asset / artifact。
-- 代价 / 遗留：CI 目前只打 APK，rootfs 与 jniLibs 的构建脚本还在 `_lab`（未进仓库）；全新安装的初始密码还没做成自助流程（用户决定放到新外壳里做）。
+- 代价 / 遗留：CI 目前只打 APK；jniLibs 的构建脚本还在 `_lab`（未进仓库），rootfs 构建脚本已入 `hana-go-engine`（见 ADR-0005 备注）；全新安装的初始密码还没做成自助流程（已由 ADR-0012 的初始化流程接管，x86_64 VM 已跑通）。
+- 2026-12-19 晚补：`hana-go-engine` 建仓（见 ADR-0005 备注）。
 
 ## ADR-0011 M2 架构：原生宿主 + Web 表面，卡片可换容器
 

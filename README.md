@@ -20,7 +20,7 @@ dsh-go 已经证明了两件事：Android 上可以跑一个完整的 Linux 用�
 |---|---|---|
 | `hana-go-core` | 本仓库：文档、决策、构建脚本、可行性验证 | 已建 |
 | `hana-go-app` | Android App（纯 Kotlin + Compose + GeckoView / 系统 WebView 表面），自带 PRoot 引擎 | 已建（M1 完成；M2 原生界面与卡片表面进行中） |
-| `hana-go-engine` | Hana server 的 arm64 构建流水线与补丁 | 未建（引擎构建脚本仍在 `_lab`，rootfs 产物挂 app 仓 release） |
+| `hana-go-engine` | Hana server 的 Android/arm64 引擎构建（rootfs.payload 脚本与文档） | 已建（2026-12-19；CI 未配，rootfs 产物仍挂 app 仓 release） |
 
 父目录（多仓工作区容器）不是仓库，只做容器。多仓库用 `hana-go.code-workspace` 一起打开。
 
