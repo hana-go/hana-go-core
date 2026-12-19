@@ -158,3 +158,19 @@ proot error: execve("/usr/bin/env"): Permission denied
 
 由此确认：拔线后 App 自起引擎、登录、界面内对话、工具调用都成立；之前 `adb shell input tap` 点聊天输入框不聚焦只影响自动化输入，手指操作正常。
 
+### 12-19 16:00–16:31：杀后台恢复与息屏 30 分钟
+
+**杀后台恢复（15:58，`_lab/m1_resume.png`）**
+
+- `adb shell am force-stop com.hanago.app` 后：`ps` 里 app / node 全无，uid 10338 无监听端口。
+- `adb shell am start -n com.hanago.app/.MainActivity` 冷启动：18 s 端口 20143 在听（此时 `/mobile/` 503，server 还没起完）→ 21.8 s `/mobile/` 200。前台服务 `HanaEngineService` 重建，`isForeground=true`。
+- 截图显示免登录直接进新对话页（登录态持久），模型还是 DeepSeek Flash。
+
+**息屏 30 分钟（16:01:05–16:31:06，`_lab/m1_screenoff_result.txt`）**
+
+- `input keyevent 26` 熄屏，`mWakefulness=Dozing`。
+- +15 分（16:16:05）与 +30 分（16:31:06）两次检查：`mWakefulness=Dozing`；进程树原样（app 6074、node 6255/6775）；端口 20143 在听；`/mobile/` 200。
+- 这台手机没把 `com.hanago.app` 加进 Doze 白名单（`dumpsys deviceidle whitelist` 无 hanago），电池 61%→63%（充电中）。16:31 点亮后停在锁屏（未解锁），引擎仍在线（`_lab/m1_wake.png`）。
+- 第一次 15:59 起跑，16:00 被误点亮中断，16:01:05 重开计时。
+- 检查脚本：`_lab/m1_check.ps1`（状态快照）、`_lab/m1_screenoff_wait.ps1`（15 + 15 分钟两检查点）。
+
