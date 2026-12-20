@@ -15,7 +15,7 @@
 - **S1 剩余**：审批条（缺模拟审批的事件样本）、断线重连 / `resume_stream`、新建会话（原「密码登录无 sessions.create → 403」的结论随鉴权改 token 作废，需按 token 重验）、附件上传（原生）。
 - **初始化（ADR-0012，`design/onboarding.md`）**：欢迎 / 外观 / 身份 / 接模型 / 等待，页面与状态归壳。x86_64 VM 冷装已跑通（顺带修了 `saveUtilityModels` 多传 `utility_large` 的 400）；**arm64 真机尚未复跑**。
 - **S2 卡片表面（真机半验）**：系统 WebView 宿主页 + iframe（ADR-0015）；InlineCard / CardFullSurface 已落地，视觉按新暖纸 1:1 重绘（`HanaTheme.kt`、`HanaUi.kt`）。真机（BRE-AL80）：卡片位置（tool_call 之后、助手回复之前）与外壳样式对，**内容区空白**；iframe load 已触发、宿主页与卡片文档 200、无 jsError，本地 Chrome 同宿主页 + 卡片文件渲染正常 → 问题在 Android WebView 侧。已加诊断（debug 远程调试 + 宿主页上报 iframe rect / window / 每条消息；APK 已构建未装）。未验：FullSurface、resize 换算、CookieManager 下卡内子资源、`state.set` 交互。详见 `06-surfaces.md`「S2 实施记录」。
-- **x86_64 虚拟机测试台（ADR-0013）**：VirtualBox 7.2.6 `BlissOS15`（Android 12L / SDK 32，x86_64），`adb connect 127.0.0.1:5599`，`_lab\vm\`；冷启动脚本 `boot_bliss.ps1`（需 GRUB 编辑追加 ` nomodeset HWACCEL=0`，有效因子未拆解）、快照 `m1-x64-onboarded-20261219`。**GRUB 参数未持久化**（guest 无 root）。日常验证优先用它，真机 BRE-AL80 做发布前回归（USB 极易掉）。雷电 9 只能测 GeckoView 壳（内核对 uid≥10000 的进程拒绝 PTRACE_TRACEME）。操作细节（唤醒、截图、boot_bliss.ps1 的 cold / snapshot 两种模式）见 `milestones/M1-x64-vm.md`。
+- **x86_64 虚拟机测试台（ADR-0013）**：VirtualBox 7.2.6 `BlissOS15`（Android 12L / SDK 32，x86_64），`adb connect 127.0.0.1:5599`，`_lab\vm\`；冷启动脚本 `boot_bliss.ps1`（需 GRUB 编辑追加 ` nomodeset HWACCEL=0`，有效因子未拆解）、快照 `m1-x64-onboarded-20261219`。**GRUB 参数未持久化**（guest 无 root）。日常验证优先用它，真机 BRE-AL80 做发布前回归（USB 极易掉）。雷电 9 只能测 GeckoView 壳（内核对 uid≥10000 的进程拒绝 PTRACE_TRACEME）。操作细节（唤醒、截图、boot_bliss.ps1 的 cold / snapshot 两种模式）见 `milestones/M1-x64-vm.md`。**2026-12-20：GUI 窗口的宿主机鼠标进不去 guest**（点 Android 窗口 ▢ / 任务栏无反应；guest 里有 VirtualBox USB Tablet + mouse integration 设备），scrcpy 5.1 在这台 VM 上报 `Capture/encoding error` 编不出画面；目前只能 adb 代操作。
 - **engine（hana-go-engine）**：仓已建（`c1826de`），CI `build-rootfs.yml`（`307dec3`，`workflow_dispatch`，`ubuntu-24.04-arm`）从 `liliMozi/openhanako` 源码（`main` 快照 `9a6cabf`）构建 full server 并打 rootfs；首跑 run `50504404506` 成功（约 2m15s，artifact 219.0 MB，server 自报 0.450.0）。**尚未在 VM/真机回归，未替换 app release 上的 1.5.118-beta payload；每日定时未启。**
 
 ## 会话协议实测要点（1.5.118-beta，脚本 `_lab/probe_s1_*.mjs`，样本 `_lab/s1_ws_probe*.jsonl`）
@@ -50,6 +50,7 @@ hana-go\                             容器，不是仓库
 - GitHub：凭据在工作区外本地 secrets 目录的 `github_token.txt`（账号 ji-or-ji）；访问走本机 FastGithub，`curl` 已配 `--ssl-no-revoke`，`web_fetch` 读不了 GitHub，用 `curl`。组织 **`hana-go`**，公开仓库 `hana-go/hana-go-core`、`hana-go/hana-go-app`、`hana-go/hana-go-engine`，默认分支 `main`；CI：app 仓 `.github/workflows/build-apk.yml`（ubuntu-24.04 runner，从 release `v0.1.0-m1` 的 asset 取 `rootfs-arm64.payload` 再打 debug APK）；engine 仓 `.github/workflows/build-rootfs.yml`（ubuntu-24.04-arm，`workflow_dispatch`，从 openhanako 源码构建并打 rootfs）。
 - 本地 `assets/runtime/rootfs.payload` 现在是 x64 那份（358,339,295 B，gitignore）；回 arm64 构建记得换回 `_lab\arm64\rootfs-arm64.payload`。x86_64 切换要手改 `build.gradle.kts` 两行（abiFilters + geckoview 依赖）并换 payload，未做成 gradle 属性。
 - 版本：`versionName = 0.2.0-alpha-1.5.118-beta`（ADR-0014），`versionCode = 2`。三仓 `main` 与 origin 同步。
+- 先行版：`v0.2.0-alpha-1.5.118-beta` 已发（GitHub prerelease，资产 `hana-go-app-0.2.0-alpha-1.5.118-beta-arm64-debug.apk` + `.sha256`，手工构建）。后续发版按 `hana-go-app/RELEASING.md`（推 `v*` tag 触发 CI 自动出资产，release 由 workflow 建/覆盖）。
 
 ## 未验证 / 已知缺口（当作假设）
 
