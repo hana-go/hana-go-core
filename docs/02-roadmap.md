@@ -52,6 +52,8 @@ progress（2026-12-19 晚）：x86_64 虚拟机测试台（BlissOS 15.9.2 on Vir
 
 progress（2026-12-19）：S1 原生消息流完成并真机验证（会话列表 / 聊天 / 流式 / 思考与工具折叠 / 输入）；剩余：审批条、断线重连、新建会话（原「密码登录无 sessions.create」的 403 结论随鉴权改 loopback token 作废，需重验）、附件上传。S2 卡片表面落地并真机半验（卡片外壳正确、内容区空白待定位，表面内核用系统 WebView，ADR-0015）。初始化流程（ADR-0012）已在 x86_64 VM 跑通。详见 `06-surfaces.md`「S2 实施记录」与 `04-handoff.md`。
 
+progress（2026-12-20）：S2 内容区空白已定位并修复（Compose AndroidView 给 WebView 套 WRAP_CONTENT LayoutParams → Chromium 首帧视口高度 0 → html/body 的 100%/vh 焊死、overflow:hidden 把 iframe 裁掉；`HanaWebSurface` 显式 MATCH_PARENT）。x86_64 VM 复验：内嵌卡片与全屏 CardFullSurface 均正常渲染。真机 BRE-AL80 待复验。
+
 验收：
 - [ ] 会话列表、消息、工具调用卡、审批全部原生渲染
 - [ ] 长回复流式不掉帧（目标 60fps，滚动不重建整表）

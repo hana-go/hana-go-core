@@ -6,7 +6,7 @@
 
 ## 一句话状态
 
-**M0、M1 达成；M2 在做。** 原生 Compose 宿主已完成会话列表 / 聊天 / 流式 / 思考与工具折叠 / 输入（S1）；首启初始化流程（ADR-0012）已在 x86_64 虚拟机测试台冷装跑通；show_card 卡片表面（S2）真机已确认外壳位置与样式正确，**卡片内容区空白待定位**。
+**M0、M1 达成；M2 在做。** 原生 Compose 宿主已完成会话列表 / 聊天 / 流式 / 思考与工具折叠 / 输入（S1）；首启初始化流程（ADR-0012）已在 x86_64 虚拟机测试台冷装跑通；show_card 卡片表面（S2）真机外壳位置与样式正确，**卡片内容区空白已定位并修复**（WebView 缺显式 layoutParams → 首帧视口高度 0），x86_64 VM 上内嵌 / 全屏卡片都能正常出内容，**真机 BRE-AL80 待复验**。
 
 ## 当前进度
 
@@ -14,7 +14,7 @@
 - **S1 原生骨架（主体完成，真机验证过）**：Compose 入口、数据层 `HanaClient`（REST + WS）、消息流 `ChatController` + `ChatUi`。登录页与密码 cookie 已随 ADR-0012 退役，改用 loopback token（`Authorization: Bearer`）；卡片 WebView 用 `POST /api/web-auth/login {credential: token}` 换 cookie。
 - **S1 剩余**：审批条（缺模拟审批的事件样本）、断线重连 / `resume_stream`、新建会话（原「密码登录无 sessions.create → 403」的结论随鉴权改 token 作废，需按 token 重验）、附件上传（原生）。
 - **初始化（ADR-0012，`design/onboarding.md`）**：欢迎 / 外观 / 身份 / 接模型 / 等待，页面与状态归壳。x86_64 VM 冷装已跑通（顺带修了 `saveUtilityModels` 多传 `utility_large` 的 400）；**arm64 真机尚未复跑**。
-- **S2 卡片表面（真机半验）**：系统 WebView 宿主页 + iframe（ADR-0015）；InlineCard / CardFullSurface 已落地，视觉按新暖纸 1:1 重绘（`HanaTheme.kt`、`HanaUi.kt`）。真机（BRE-AL80）：卡片位置（tool_call 之后、助手回复之前）与外壳样式对，**内容区空白**；iframe load 已触发、宿主页与卡片文档 200、无 jsError，本地 Chrome 同宿主页 + 卡片文件渲染正常 → 问题在 Android WebView 侧。已加诊断（debug 远程调试 + 宿主页上报 iframe rect / window / 每条消息；APK 已构建未装）。未验：FullSurface、resize 换算、CookieManager 下卡内子资源、`state.set` 交互。详见 `06-surfaces.md`「S2 实施记录」。
+- **S2 卡片表面（VM 验通，真机待复验）**：系统 WebView 宿主页 + iframe（ADR-0015）；InlineCard / CardFullSurface 已落地，视觉按新暖纸 1:1 重绘（`HanaTheme.kt`、`HanaUi.kt`）。12-19 真机（BRE-AL80）卡片位置（tool_call 之后、助手回复之前）与外壳样式对，但**内容区空白**；12-20 在 x86_64 VM 复现并用 CDP 定位：卡片 iframe 的 DOM / 脚本 / 图片都正常，但宿主页 `html`/`body` 计算高度 0（`window.innerHeight` 正常），`body{overflow:hidden}` 把在流里的 iframe 整块裁掉；根因（由表现 + 社区同类问题一致推断，修复后实测吻合）是 Compose `AndroidView` 给 WebView 套 WRAP_CONTENT LayoutParams，Chromium 首帧视口高度按 0 算，把 `100%`/`vh` 焊死。修复：`HanaWebSurface` 建 WebView 时显式 `layoutParams = MATCH_PARENT×MATCH_PARENT`（`SurfaceUi.kt`）。VM 复验：内嵌卡片（图 / 标题 / 输入框 / 盖时间戳）与全屏 `CardFullSurface` 都正常。未验：真机（WebView 114）复验、`state.set` 交互、CookieManager 下卡内子资源、审批条 / 断线重连 / 新建会话 / 附件上传。详见 `06-surfaces.md`「S2 实施记录」。
 - **x86_64 虚拟机测试台（ADR-0013）**：VirtualBox 7.2.6 `BlissOS15`（Android 12L / SDK 32，x86_64），`adb connect 127.0.0.1:5599`，`_lab\vm\`；冷启动脚本 `boot_bliss.ps1`（需 GRUB 编辑追加 ` nomodeset HWACCEL=0`，有效因子未拆解）、快照 `m1-x64-onboarded-20261219`。**GRUB 参数未持久化**（guest 无 root）。日常验证优先用它，真机 BRE-AL80 做发布前回归（USB 极易掉）。雷电 9 只能测 GeckoView 壳（内核对 uid≥10000 的进程拒绝 PTRACE_TRACEME）。操作细节（唤醒、截图、boot_bliss.ps1 的 cold / snapshot 两种模式）见 `milestones/M1-x64-vm.md`。**2026-12-20：GUI 窗口的宿主机鼠标进不去 guest**（点 Android 窗口 ▢ / 任务栏无反应；guest 里有 VirtualBox USB Tablet + mouse integration 设备），scrcpy 5.1 在这台 VM 上报 `Capture/encoding error` 编不出画面；目前只能 adb 代操作。
 - **engine（hana-go-engine）**：仓已建（`c1826de`），CI `build-rootfs.yml`（`307dec3`，`workflow_dispatch`，`ubuntu-24.04-arm`）从 `liliMozi/openhanako` 源码（`main` 快照 `9a6cabf`）构建 full server 并打 rootfs；首跑 run `50504404506` 成功（约 2m15s，artifact 219.0 MB，server 自报 0.450.0）。**尚未在 VM/真机回归，未替换 app release 上的 1.5.118-beta payload；每日定时未启。**
 
@@ -58,12 +58,12 @@ hana-go\                             容器，不是仓库
 - `node-pty` 1.1.0 无 linux 预编译，x64 与 arm64 都没编（启动不受影响）。
 - `bubblewrap`：手机内核未开 user namespaces（`unshare(CLONE_NEWUSER)` = EINVAL），装了也用不了；`exec_command` 类工具失败。
 - 真机 BRE-AL80 尚未复跑初始化流程；arm64 下除聊天与读目录工具外，卡片、文件、终端等能力未系统回归。
-- S2 卡片内容区空白未定位；审批条未做；新建会话、附件上传未做；断线重连未做。
+- S2 卡片内容区空白已在 x86_64 VM 定位并修复（见上），真机 BRE-AL80 待复验；审批条未做；新建会话、附件上传未做；断线重连未做。
 - 首次启动通知权限需手动允许（Android 12 EMUI 弹框）。
 
 ## 下一步（按顺序）
 
-1. S2 卡片内容区空白：装诊断 APK，用 CDP（`chrome://inspect` 或 adb forward devtools）看 iframe 内部布局 / 颜色 / 消息；对照本地 Chrome 正常那份找差异。尾巴清单见 `06-surfaces.md` S2 记录「待做 / 未验」。
+1. S2 真机复验：BRE-AL80 装修复版（回 arm64 构建：payload 换回 `_lab\arm64\rootfs-arm64.payload`、`abiFilters` + geckoview 依赖改回 arm64）跑一遍内嵌卡片 + 全屏卡片，并复验 CookieManager 下卡内子资源。
 2. engine CI 产物回归：把 artifact `rootfs-arm64-payload`（0.450.0 源码构建）装进 VM/真机跑一轮（登录、模型、对话、show_card），与 1.5.118-beta 产物对比协议差异；通过后再替换 app release 的 rootfs-arm64.payload 并给 `build-rootfs.yml` 开 `schedule`。
 3. S1 尾巴：审批条（先要有模拟审批的事件样本）、断线重连 / `resume_stream`、新建会话（按 loopback token 重验创建路径）、附件上传（原生）。
 4. 初始化：arm64 真机复跑；VM 的 GRUB 参数持久化；x86_64 切换做成 gradle 属性。
