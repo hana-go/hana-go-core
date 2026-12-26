@@ -274,3 +274,14 @@ iframe URL 查询参数：`hana-host-origin`、`hana-theme`、`hana-css`、`plug
   - 修复：`HanaWebSurface` 建 WebView 时显式 `layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)`（`SurfaceUi.kt`，7 行）。修后 VM：`html/body` 计算高度 368（随 WebView 高度走，`diag frameLoad` 的 bodyH 也从 0 变 48→368）；内嵌卡片出图、标题「测试」、输入框占位、盖时间戳；全屏 `CardFullSurface`（body.viewport → iframe height:100%，412×678）同样正常（VM 桌面任务栏盖住窗口底部约 20px 是窗口化产物，真机由 systemBarsPadding 管）。`testDebugUnitTest` 通过。诊断代码保留（debug 远程调试 + 宿主页 diag 上报）。
   - 待办：BRE-AL80 真机（WebView 114）复验；`state.set` 交互（清单卡）；卡片内 `hana.card-action` 回传。
 - **未验**：`state.set` 在真卡上的交互（清单卡）；CookieManager 下卡内子资源（本次只看到卡内图片 asset 载入成功，`img.naturalWidth=2172`）；真机 BRE-AL80 复验内嵌与全屏卡片（VM 已验证）。
+
+## 待办：折叠屏适配（2026-12-26 记，M2 内、S3 池化之前）
+
+结论：我们的结构（单 Activity + Compose + 引擎驻前台服务 + Web 表面）对折叠屏友好，成本在壳层。两个先决约束是「Activity 不能被重建」和「WebView 不能被重建」。排在 S3 之前，因为池化的生命周期策略一上来就要面对形态切换的尺寸跳变。
+
+- **Manifest 缺口（先补）**：现在 `android:configChanges="orientation|screenSize|keyboardHidden"`。展开内屏除了 screenSize 还会改 `smallestScreenWidthDp`（可能还有 screenLayout / density），缺项会让 Activity 被系统重建：WS 断线（重连未做）、滚动位置丢、所有 WebView 表面重建、卡片 DOM 状态归零（卡片状态不落宿主）。补全官方建议的 `screenSize|smallestScreenSize|screenLayout|orientation`，再加上现有关键盘项与 `density`（注意加 density 后资源不会自动重载；或者先不加 density），在 `onConfigurationChanged` 里自己处理。Activity 重建不杀引擎（`HanaEngineService` 是前台服务，`EngineHost` 单例）。
+- **信号**：`Configuration.screenWidthDp` / `smallestScreenWidthDp` 决定宽度分级（<600dp compact，单栏）；`androidx.window:window`（需新增依赖，当前 `build.gradle.kts` 还没有）的 `WindowInfoTracker.windowLayoutInfo` 取 `FoldingFeature`：`state`（FLAT / HALF_OPENED）、`orientation`（水平=上下、竖直=左右）、`bounds`（铰链区）、`occlusionType`（FULL 要避让 / NONE 只是折痕可跨）。要收 configuration 变更版的流，不能只在 onStart 读一次。
+- **布局**：合上保持现在的单页导航（列表 → 聊天）；展开 ≥600dp 切双栏（左会话列表 / 右聊天，顺带覆盖一部分超宽布局）；HALF_OPENED 水平铰链做「上半内容 + 下半输入区」、竖直铰链左右分工，内容避让铰链 bounds。半折叠姿态优先级低于双栏。
+- **Web 表面不重建**：切布局时聊天树的 WebView 不能因为换分支被销毁（AndroidView 重建 = 卡片状态丢）。保法：WebView 留在同一 composition 位置（`movableContentOf` 或把节点状态提到 Activity 级 ViewModel），只改宽度约束。尺寸变化走已有的 `hana.card-resize` 上报。
+- **验证缺口**：没有折叠屏真机（BRE-AL80 是直板）。可用 Android Studio Resizable 模拟器（Fold/Tablet 形态）或 BlissOS VM 改尺寸；但 `adb shell wm size` 只出窗口变化、不给 `FoldingFeature`，铰链相关只能靠模拟器或真折叠设备验。
+- **风险待验**：targetSdk 28 在 Android 12+ 大屏兼容模式。我们没锁方向（代码里也没有 `requestedOrientation`）、没设 `maxAspectRatio`、没 `resizeableActivity=false`（API 24+ 默认 true），按官方文档属可调整大小、不进信箱模式 / 尺寸兼容模式，需实测确认。华为内屏「平行视界」可能强制双栏，要跟自绘双栏撞不撞在真机上看。外屏约 360dp，现在的聊天页版式是按 VM 上约 412dp 宽调的，外屏要复查边距与 composer。

@@ -49,6 +49,7 @@ progress（2026-12-19 晚）：x86_64 虚拟机测试台（BlissOS 15.9.2 on Vir
 - 新写 `HanaClient`（`com.hanago.app.data`）对接 Hana 的会话/流式协议（REST + WS；已建成，原「是否保留 dsh_client」一问已随 ADR-0008 作废）
 - 卡片渲染的 WebView 池化策略
 - 流式输出的增量渲染与 Hana 的 WS 事件分片对齐（1.5.118 实测事件序见 `04-handoff.md`）
+- 折叠屏适配（展开双栏 / 合上单栏 / 半折叠；排在 S3 池化之前，先补 configChanges 与 WebView 不重建，见 `06-surfaces.md`「待办：折叠屏适配」）
 
 progress（2026-12-19）：S1 原生消息流完成并真机验证（会话列表 / 聊天 / 流式 / 思考与工具折叠 / 输入）；剩余：审批条、断线重连、新建会话（原「密码登录无 sessions.create」的 403 结论随鉴权改 loopback token 作废，需重验）、附件上传。S2 卡片表面落地并真机半验（卡片外壳正确、内容区空白待定位，表面内核用系统 WebView，ADR-0015）。初始化流程（ADR-0012）已在 x86_64 VM 跑通。详见 `06-surfaces.md`「S2 实施记录」与 `04-handoff.md`。
 
