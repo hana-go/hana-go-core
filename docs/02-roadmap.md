@@ -63,6 +63,7 @@ progress（2026-12-20）：S2 内容区空白已定位并修复（Compose Androi
 ## M3 能力平权（v1.0）
 
 - 终端、文件浏览、插件安装与配置
+- 代码工作区（code 命名空间会话）：表面圆角归零的同构开关（对应桌面 `[data-square-corners]`，见 `design/hana-style.md` 第 6 节）；**coding 模式强制要求启用 shell 能力**（`exec_command` / 终端可用且已授权），不满足就不让进。前置阻碍：手机容器里 bwrap 用不了，`exec_command` 现在报 `EXEC_COMMAND_EXIT_NONZERO`，得先解
 - Studio / workbench 的移动端形态
 - Bridge 配置（微信 / QQ / Telegram / 飞书）
 - 多 Agent 切换、记忆浏览

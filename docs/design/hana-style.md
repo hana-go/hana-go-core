@@ -101,3 +101,22 @@
 - 不用 Material3 的 `OutlinedTextField`（浮动标签）、`Button`（胶囊形状 + 高 elevation 默认）、`Switch`（Material 大滑块）。基础容器仍可用 `Column`/`Row`/`Box`。
 - 主题颜色走 `HanaTheme`（新增 overlayLight / overlayMedium）；圆角常数 3px、2px 与 0.5px hairline 在组件里写死为对应 token。
 - 字体：标题 `FontFamily.Serif`；正文/UI 用系统 sans；不打包字体文件。
+
+## 6. 圆角与表面：主页 vs coding（2026-12-26 记）
+
+桌面端不是两套主题。coding 工作区的聊天卡在 `HanaChatPrimitives-*.css` 里被一条规则把圆角全部清零：
+
+```css
+:is([data-card-instance-id="card:code-chat"],
+    [data-card-instance-id]:has([data-code-parallel-chat]),
+    [data-square-corners]) {
+  --radius-xs: 0; --radius-sm: 0; --radius-md: 0; --radius-lg: 0;
+  --radius-input: 0; --radius-chat-surface: 0;
+  --radius-chat-card: 0; --radius-chat-card-inner: 0;
+}
+```
+
+- 主页会话不命中这条选择器，照主题 token 走。`styles.css` 根 token 是圆的（input 6 / chat-surface 16 / card 8 / chat-card 8），「新暖纸」`new-warm-paper.css` 把它们压成方的（2 / 3 / 4 / 6）。桌面 appearance.theme 现为 auto，浅色落默认暖纸 → 主页是圆的；我们 HanaTheme 抄的是新暖纸。
+- hana-go 的决定：手机端会话页对应主页（home 命名空间），归主题管，就按现在这版新暖纸（方，3/6）。coding 的 0 圆角是 code-chat 那个表面自己的事，不照搬。
+- 以后真做 code 工作区 / code 命名空间会话时，再给那一个表面加同构开关：该表面把圆角 token 全部归 0（对应桌面的 `data-square-corners`），不影响其它页面。横屏/分屏布局另算。
+- **coding 模式强制要求启用 shell 能力**：进入或使用 code 会话时，必须先保证 shell（`exec_command` / 终端）可用且已授权，不满足就不让进 / 明确提示。现状阻碍：手机容器里 bubblewrap 用不了（内核无 user namespaces），`exec_command` 报 `EXEC_COMMAND_EXIT_NONZERO`（见 `04-handoff.md` 已知缺口），这条得先解。
