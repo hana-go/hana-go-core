@@ -66,7 +66,7 @@ hana-go\                             容器，不是仓库
 1. S2 真机复验：BRE-AL80 装修复版（回 arm64 构建：payload 换回 `_lab\arm64\rootfs-arm64.payload`、`abiFilters` + geckoview 依赖改回 arm64）跑一遍内嵌卡片 + 全屏卡片，并复验 CookieManager 下卡内子资源。
 2. engine CI 产物回归：把 artifact `rootfs-arm64-payload`（0.450.0 源码构建）装进 VM/真机跑一轮（登录、模型、对话、show_card），与 1.5.118-beta 产物对比协议差异；通过后再替换 app release 的 rootfs-arm64.payload 并给 `build-rootfs.yml` 开 `schedule`。
 3. S1 尾巴：审批条（先要有模拟审批的事件样本）、断线重连 / `resume_stream`、新建会话（按 loopback token 重验创建路径）、附件上传（原生）。
-4. 初始化：arm64 真机复跑；VM 的 GRUB 参数持久化；x86_64 切换做成 gradle 属性。
+4. 初始化：arm64 真机复跑；VM 的 GRUB 参数持久化；x86_64 切换做成 gradle 属性。另：流程已重画为 v2（2026-12-26，联网下载引擎 / 模式选择 / 权限两页 / 外观加液态玻璃，见 `design/onboarding.md`「v2 重画」与 ADR-0016），待实现，实施前先把那节「待定」逐条定掉。
 5. `node-pty`（arm64）编译；`bubblewrap` 用不了，只能等上游换沙盒实现。
 6. arm64 下其它能力回归（卡片、文件、终端等）。
 

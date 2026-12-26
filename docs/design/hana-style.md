@@ -93,6 +93,8 @@
 
 - 头像 88 圆 + 轻阴影（`0 2px 12px`），下 4；标题同 onboarding 标题；底部远程连接入口是 caption 12.5 muted 的文字钮，hover accent。
 
+> 2026-12-26：计划在外观页加独立开关「启用雷霆大圆角 + 液态玻璃」（ADR-0016），叠加在浅/深/跟随系统之上，不是第三套主题。到时要给本文的圆角 / 阴影 / 描边 token 加一套玻璃材质的取值，并改第 4 节的全部控件模板；真模糊仅 API 31+，低版本降级为半透明 + 高光描边（见 `../02-roadmap.md` 待排期）。
+
 ## 5. 原生壳的映射
 
 - Compose 组件（`hana-go-app/.../HanaUi.kt`）：`HanaProgressDots`、`HanaTitle`、`HanaSubtitle`、`HanaPrimaryButton`、`HanaSecondaryButton`、`HanaOutlinedButton`、`HanaSmallButton`、`HanaTextField`、`HanaToggle`、`HanaHairline`、`hanaClickable`。

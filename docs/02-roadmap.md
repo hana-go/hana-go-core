@@ -70,6 +70,11 @@ progress（2026-12-20）：S2 内容区空白已定位并修复（Compose Androi
 验收：
 - [ ] 桌面端能做的事，手机端 80% 可完成（例外：Electron 专属面板、超宽布局）
 
+## 待排期（2026-12-26 记，方向已定，未排进 M 序号）
+
+- **初始化 v2**（见 `design/onboarding.md`「v2 重画」、ADR-0016）：引擎改联网下载 + 另发一个内置 payload 的 offline APK；模式选择页（官方云 / 其他设备敬请期待，返回）；资源下载确认 / 等待 / 引擎 setup + start；只留 API Key（去掉 DSH 账号登录）；权限勾选 + 授权两页（通知权限归在能力清单）；边配置边下载、最后统一写配置。其中新件：① 壳侧 provider 客户端（测试连接、拉模型列表，按 `ProviderPresets` 的 api 方言直连）；② 主界面「无引擎」空态 + 「下载引擎」提示（点「稍后」走的路径，下载完成后自动写入攒下的配置）。
+- **外观「雷霆大圆角 + 液态玻璃」**：外观页（模式选择之后、资源下载确认之前）的独立开关，叠加在浅色/深色/跟随系统上（不是第三套主题）；需要第二套 token（大圆角半径、玻璃材质的半透明底 / 高光描边 / 投影）并改造控件模板：`HanaTheme.kt`（颜色调色板）、`HanaUi.kt`（`HanaRadius` 与按钮/输入框/开关等组件）、`InitUi.kt`（服务商下拉、模型列表这些 onboarding 组件）、`ChatUi.kt`（气泡/输入区的硬编码圆角）、`SurfaceUi.kt`（卡片壳）；`design/hana-style.md` 第 4 节补玻璃材质取值。注意 minSdk 26 / targetSdk 28：Compose `Modifier.blur` 与 `RenderEffect` 真模糊只在 API 31+，低版本降级为半透明 + 描边，不做真模糊。
+
 ## 里程碑节奏（不承诺日期）
 
 M0 一周内出结论；M1 两到三周；M2 一个月量级；M3 以季度计。每个里程碑结束写一份 `docs/milestones/Mx.md`，记录实测数据与偏差。
