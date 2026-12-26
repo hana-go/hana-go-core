@@ -24,6 +24,9 @@
 - 补上通知权限（前台服务/常驻通知需要，EMUI 首装弹的就是它）。
 - 不做「模拟 DSH 登入 DeepSeek 账号」：不碰 DS 官方 OAuth，模型只留 API Key 一条路。
 - 权限两页：10 页勾选要哪些手机特色能力（相机、位置、手机控制……），11 页逐项真申请；10 页没勾任何就跳过 11。
+  - 2026-12-26 定：能力清单留扩展空间——眼下只列「通知」一项（引擎前台服务用），以后真需要相机 / 位置 / 手机控制等能力时再加进清单并要求授权。
+- 9 页「导入助手」：从 **zip** 导入（2026-12-26 定）。
+- 引擎下载源优先级（2026-12-26 定）：**GitHub release 优先 → `https://hub.eventuath.com/`（Gitea，季上司自建）兜底**。
 - 12 页等资源，「完成」的判据是下载 + 安装都完成，已完成就跳过；13 页引擎 setup + start；然后把前面攒下的配置写进引擎（身份 / 模型 / setup-complete），进对话页。点「稍后」没下载时，12 页与 13 页一并跳过。
 - 壳自己做 provider 连接：「测试连接」「拉模型列表」由壳直接请求 provider（按 `ProviderPresets` 的 api 方言实现，不经过引擎）；身份与模型配置先存在壳里，引擎起来后自动写入，写失败重试。
 - 2 页「确认 / 稍后」：确认 = 立刻后台下载（边配置边下）；稍后 = 不下载，走完设置直接进主界面。有人就是想先看看主页面再决定下不下。主界面没有引擎时是空态 + 「下载引擎」提示，点了之后开始下载 → 安装 → 启动 → 自动写入前面攒的配置（等待形态可复用 12 页）。
@@ -35,8 +38,21 @@
 
 - 8 页（初始化助手和用户）括号里的「各项功能的模型」：当前 onboarding 只写 `chat` 与 `utility` 两个槽位（`utility_large` 已废弃），其他槽位要等引擎支持。
 - 通知权限与 targetSdk 28：manifest 已声明 `POST_NOTIFICATIONS`，代码里尚无 `requestPermissions`；targetSdk < 33 时系统不会为它弹运行时框（EMUI 的首装弹框是系统行为）。10 页能力清单里通知这一项怎么申请要先在真机验证。
+  - 已做：11 页的「去授权」跳系统通知设置页（`ACTION_APP_NOTIFICATION_SETTINGS`），回来时重新检查；真机上首装弹框已允许则直接显示「已授权」。
 - 门禁竞态：「稍后」→ 主界面空态 → 点「下载引擎」，引擎起来那一刻壳里的配置还没写进去，v1 门禁会把人弹回接模型页或先补记 `setup-complete`。要写死：壳写配置在门禁之前，或 `engine_pending` 时跳过 v1 补判。
 - 若 v2 下载也走同一个前台服务，2 → 10 页期间通知可能还没显示（通知权限到 10 页才要）。
+
+进度（2026-12-26 开干第一轮，真机 BRE-AL80 冷装跑通）：
+
+- 已落：`InitPrefs` v2 状态（`mode` / `download_confirmed` / `download_skipped` / `permission_caps` / `import_source` / `engine_pending` / `glass_ui`）；`SetupStep` 扩 `Mode` / `DownloadConfirm` / `Permissions` / `Grant`；模式选择页 + 两个「敬请期待」页（可返回）；资源下载确认页（确认 / 稍后，先只落状态）；10 页能力清单（只有通知，留扩展位）+ 11 页授权（跳系统设置、ON_RESUME 重查）。当前顺序：欢迎 → 模式 → 外观 → 下载确认 → 身份 → 模型 → 权限 → 授权 → 收尾（v2 的「模型在身份前」「导入助手」「真下载」「外观玻璃开关」「主界面空态」还没接）。
+- 已落（同日续）：壳侧 provider 直连客户端 `data/ProviderClient.kt`（不经过引擎）：测连接 / 拉模型列表，按 api 方言——openai-completions / openai-responses `GET {base}/models` + Bearer，anthropic-messages `GET {base}/v1/models?limit=1000` + x-api-key + anthropic-version，google-generative-ai `GET {base}/models` + x-goog-api-key；单测 `ProviderClientTest`。模型页的「测试连接并拉取模型」已改走它（真机实测：假 key 打到 DeepSeek 回 HTTP 401，壳侧链路通）。
+- 已落（同日再续）：壳侧暂存配置 `InitPrefs.pendingSetup`（`identity` / `model` 两节）+ `SetupWriter.kt`；身份页、模型页不再依赖引擎（写进壳里），收尾 `completeNow` 先 `SetupWriter.write`（写 `user.name/agent.name/memory.enabled/locale`、`api.provider`、`providers.<name>.{base_url,api_key,api}`、`models.chat`、`providers.<name>.models`、`PUT /api/preferences/models utility`）再 `setup-complete`，写完清 `pending_setup`。流程已换回 v2 顺序：欢迎 → 模式 → 外观 → 下载确认 → **模型 → 身份** → 权限 → 授权 → 收尾。真机冷装实测：走完主界面，引擎里 `user.name=tester`、`memory.enabled=true`、`locale=zh-CN` 已写入。
+- 已落（同日三续）：`EngineDownloader.kt` —— 联网下载 payload。源优先级：GitHub release（`hana-go/hana-go-app` `v0.1.0-m1` 的 `rootfs-arm64.payload`，HEAD 实测 302→200，Content-Length 355964878）→ Gitea `hub.eventuath.com/shijibushiji/hana-go-app` 同路径（该 release 目前还没传，404 自动跳过）。流式进度、先 `.part` 后改名、sha256 校验 `e46a9735…fa61a`，失败清 .part。`RuntimeInstaller.ensureInstalled` 自动判别：APK 里有 `assets/runtime/rootfs.payload` 就走本地（offline 包），没有就调 `EngineDownloader`（online 包）——同一套代码，靠是否带 assets 区分。单测 `EngineDownloaderTest`。
+- 已落（同日四续，赶在 12-26 17:30 前）：下载触发时机 + 主界面空态 + 稍后下载的收尾。online 包（assets 里无 payload）启动**不自动起引擎**，等下载确认页点「确认下载」才 `startForegroundService`；点「稍后」→ 走完配置页（无 client 也能写完）→ `completeNow` 无 client 时直接 `onDone` → **主界面空态**（「还没下载引擎」+「下载引擎」按钮；INSTALLING 显进度、ERROR 给重试）。空态点下载 → 引擎就绪后 `PendingEngineFinish` 先 `SetupWriter.write` 再 `setup-complete` 才放行进主界面。offline 包（带 payload）照旧启动即起。全新安装欢迎标记改为 MainActivity 里置（不依赖服务）。IDLE 不挂进度胶囊。
+- 已落（同日五续）：外观页的「启用雷霆大圆角 + 液态玻璃」独立开关（`InitPrefs.glass_ui` → `HanaTheme.setGlass`）。当前效果：`HanaRadius` 3dp→16dp、`BgCard` 半透明 0.72、`Border` 换成 accent 0.45 高光描边；真正的背景模糊（API 31+）还没做。真机验过：外观页多出开关行，打开后卡片/按钮变圆角、半透明、高光描边，`glass_ui=true` 落盘。
+- 已落（同日六续）：online / offline 两个 productFlavor（`flavorDimensions "dist"`，同一 applicationId）：offline 的 payload 放在 `app/src/offline/assets/runtime/rootfs.payload`（gitignore），online 不带；本地实测 `assembleOfflineDebug` 457.95MB / `assembleOnlineDebug` 103.16MB，`:app:test` 两个 flavor 全过。CI `build-apk.yml` 同步改成拿 payload 进 offline 目录、跑 `:app:test` + `assembleOfflineDebug assembleOnlineDebug`、两个 APK 都上传/挂 release（`-offline-debug.apk` / `-online-debug.apk`），**尚未在 CI 上跑过**。
+- 已落（同日七续）：9 页导入助手（zip）。流程：身份 → 导入助手 → 权限。页面上「选择助手 zip」用系统文档选择器选 zip：在任一层找 `agent.json` / `character.json` / `card.json` / `manifest.json` 的 `name`（也认 `agentName` / `assistantName` / `agent.name` / `card.name`），取到的名字写进暂存身份的 `agentName` + `import_source`；没这些文件就用 zip 文件名；读不了报「这个 zip 读不出来」；不选直接点「继续」就跳过。流程分支已接好，编译 + `:app:test` 过，未上真机验。zip 格式是我按常见的「单 json 带 name」取的，若真导出包不是这样就改 `readAssistantZip`。
+- 未落：玻璃的真模糊（API 31+）；上面两个新页的最终真机复验。
 
 v2 要新增的壳状态（`InitPrefs` 扩）：`mode`（local）、`download_confirmed` / `download_skipped`、`permission_caps`（勾了哪些）、`import_source`、`engine_pending`（稍后进主界面、引擎未装）、外观的液态玻璃开关（`glass_ui` 或 `theme_variant`）。`setupComplete` 只在引擎起来、配置写完才写；门禁先看 `engine_pending`（引擎未装 → 主界面空态），再走 v1 那套。
 
