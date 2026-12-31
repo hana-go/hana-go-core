@@ -273,7 +273,8 @@ iframe URL 查询参数：`hana-host-origin`、`hana-theme`、`hana-css`、`plug
   - 根因（由表现 + 社区同类问题一致推断，修复后实测吻合）：Compose `AndroidView` 给视图套 `WRAP_CONTENT` 的 LayoutParams；Chromium 用它做首帧视口（初始布局）时高度算 0，把 `height:100%` / `vh` 焊死为 0（同类：SO 77867390、didi/dimina #150、RevenueCat/purchases-android #3819）。
   - 修复：`HanaWebSurface` 建 WebView 时显式 `layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)`（`SurfaceUi.kt`，7 行）。修后 VM：`html/body` 计算高度 368（随 WebView 高度走，`diag frameLoad` 的 bodyH 也从 0 变 48→368）；内嵌卡片出图、标题「测试」、输入框占位、盖时间戳；全屏 `CardFullSurface`（body.viewport → iframe height:100%，412×678）同样正常（VM 桌面任务栏盖住窗口底部约 20px 是窗口化产物，真机由 systemBarsPadding 管）。`testDebugUnitTest` 通过。诊断代码保留（debug 远程调试 + 宿主页 diag 上报）。
   - 待办：BRE-AL80 真机（WebView 114）复验；`state.set` 交互（清单卡）；卡片内 `hana.card-action` 回传。
-- **未验**：`state.set` 在真卡上的交互（清单卡）；CookieManager 下卡内子资源（本次只看到卡内图片 asset 载入成功，`img.naturalWidth=2172`）；真机 BRE-AL80 复验内嵌与全屏卡片（VM 已验证）。
+- **未验**：`state.set` 在真卡上的交互（清单卡）；CookieManager 下卡内子资源（本次只看到卡内图片 asset 载入成功，`img.naturalWidth=2172`）；BRE-AL80（WebView 114）未复跑（VM 已验证，PEQM00 已验）。
+- **真机复验（2026-12-31，OPPO PEQM00 / Android 13，系统 WebView 103.0.5060.129）**：装 online debug 包（本地构建）后内嵌卡片与全屏卡片都正常出内容（「A SMALL HELLO / 你好，ji。」）；卡片内容区空白在真机确认已修。仍未验：`state.set` 真卡交互、CookieManager 下卡内子资源。
 
 ## 待办：折叠屏适配（2026-12-26 记，M2 内、S3 池化之前）
 

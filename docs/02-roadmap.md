@@ -56,10 +56,12 @@ progress（2026-12-19）：S1 原生消息流完成并真机验证（会话列�
 
 progress（2026-12-20）：S2 内容区空白已定位并修复（Compose AndroidView 给 WebView 套 WRAP_CONTENT LayoutParams → Chromium 首帧视口高度 0 → html/body 的 100%/vh 焊死、overflow:hidden 把 iframe 裁掉；`HanaWebSurface` 显式 MATCH_PARENT）。x86_64 VM 复验：内嵌卡片与全屏 CardFullSurface 均正常渲染。真机 BRE-AL80 待复验。
 
+progress（2026-12-31）：OPPO PEQM00 真机：初始化 v2 从零跑通；S2 卡片内容区空白复验通过（内嵌 + 全屏都出内容）；S1 审批条落地并验过同意/拒绝（S1 视为完成，断线重连真机未单独验）；新会话页（默认落地，照桌面）、抽屉式会话列表、越界规则（hana-style §7）落地。
+
 验收：
-- [ ] 会话列表、消息、工具调用卡、审批全部原生渲染
+- [x] 会话列表、消息、工具调用卡、审批全部原生渲染（2026-12-31 真机；会话列表改抽屉式，默认落地为新会话页）
 - [ ] 长回复流式不掉帧（目标 60fps，滚动不重建整表）
-- [ ] show_card 正确渲染并可交互
+- [ ] show_card 正确渲染并可交互（渲染 12-31 真机复验通过；`state.set` 交互未验）
 - [ ] 动效按 hana-style §1/§3：onboarding 进页 fade-up、折叠 / 入场、页面切换过渡
 - [ ] 折叠屏适配：展开双栏 / 合上单栏 / 半折叠（先补 configChanges 与 WebView 不重建，见 `06-surfaces.md`「待办：折叠屏适配」）
 
