@@ -70,6 +70,7 @@ hana-go\                             容器，不是仓库
 4. 初始化：arm64 真机复跑；VM 的 GRUB 参数持久化；x86_64 切换做成 gradle 属性。另：流程已重画为 v2（2026-12-26，联网下载引擎 / 模式选择 / 权限两页 / 外观加液态玻璃，见 `design/onboarding.md`「v2 重画」与 ADR-0016）。**12-26 已开干并当日完成主体**：壳状态字段、模式页、外观→下载确认→模型→身份→权限→授权顺序、壳侧 provider 直连 `ProviderClient.kt`、Shell 暂存配置 `pendingSetup` + `SetupWriter.kt`、`EngineDownloader.kt`（sha256 校验；源顺序 2026-12-31 起改为 Gitee 分 4 卷 → hub.eventuath.com → GitHub）、下载触发时机（online 包不自动起引擎，确认/点「下载引擎」才起）、主界面空态 + `PendingEngineFinish`，均真机跑通。下一步：9 页导入助手（zip）、online APK 发布构建（不带 payload 的 flavor）、玻璃开关的真模糊（API 31+）。已落：外观玻璃开关（雷霆大圆角 + 半透明）也已完成并真机验过，详见 onboarding.md 末尾「进度」。
 5. `node-pty`（arm64）编译；`bubblewrap` 用不了，只能等上游换沙盒实现。
 6. arm64 下其它能力回归（卡片、文件、终端等）。
+7. 其他设备接入（ADR-0017，2026-12-31 定方向，待排期）：模式选择页的「其他设备」从「敬请期待」改成真接入——官方设备配对拿设备密钥、扫码或手填地址，跳过本地引擎与引擎相关页；壳加 `appMode` / `remoteUrl` / `remoteKey`。
 
 ## 别做的事
 

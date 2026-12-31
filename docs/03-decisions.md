@@ -158,7 +158,7 @@
 
 ## ADR-0016 初始化 v2：引擎联网下载，边配置边下
 
-- 状态：已定方向（2026-12-26 手绘重画，待实现；修订 ADR-0012 的流程：页面顺序、资源来源、模型接入、权限、完成判据）
+- 状态：已定方向（2026-12-26 手绘重画，待实现；修订 ADR-0012 的流程：页面顺序、资源来源、模型接入、权限、完成判据；「其他设备」一条已由 ADR-0017 取代（2026-12-31））
 - 结论：
   - 引擎 rootfs 不再随普通 APK 内置，改为联网下载；另发一个内置 payload 的 offline APK（同一套代码，构建时带 assets，装了它直接走本地解压/安装，不需网络）。下载慢，所以确认后后台下载，边配置边下载，最后自动完成配置。
   - 流程改为：欢迎 → 模式选择（本地；官方云 / 其他设备为「敬请期待」，返回模式选择）→ 外观 → 资源下载确认 → 模型选择添加 → 添加 API key 并连接厂商 → 初始化助手和用户 / 导入助手 → 请求权限·手机特色能力 → 授权页（没勾则跳过）→ 资源等待（完成或未选择下载则跳过）→ 引擎 setup + start → 写配置 → 对话页。
@@ -171,3 +171,17 @@
 - 理由：APK 448 MB 里 356 MB 是 rootfs；联网取引擎能把安装包压下来，下载慢就让配置与下载并行；也留「先不下载、先进主界面」的口子。权限分「勾选」与「真申请」两页是 dsh-Go 的路子。
 - 代价：引擎到「引擎 setup + start」页才起，前面几页的测试连接与配置写入全由壳暂存、引擎起来后统一写；壳里要多一份 provider 客户端（各 api 方言）；下载链路要加校验、续传、失败重试与 offline 包入口；主界面要新增「无引擎」空态；壳状态要扩（模式、下载确认、权限勾选、导入来源、引擎待装、液态玻璃开关）。
 - 待定：`各项功能的模型` 写哪些槽位（目前 chat + utility）；通知权限在 targetSdk 28 下如何申请、门禁竞态（`engine_pending` 时跳过 v1 补判 / 壳写配置先于门禁）需实现前定；详见 `design/onboarding.md`「v2 重画」节。
+
+## ADR-0017 其他设备接入：官方设备配对 + 设备密钥
+
+- 状态：已定方向（2026-12-31，未实现；待排期，见 `02-roadmap.md` 待排期；局部修订 ADR-0016 的「其他设备」一条）
+- 结论：模式选择页的「其他设备」从「敬请期待」改成真接入：手机不装本地引擎，作为客户端连到别的设备上的 HanaAgent。
+  - 鉴权走官方的设备配对（device credential），不用 1.5.x 的局域网网页登录通道（openhanako 1.6.1-beta 已移除 PWA 与旧局域网网页登录）。
+  - 服务端接口（openhanako 1.6.74，`server/routes/devices.ts`，都只允许 local owner 调）：`POST /api/devices/pairing-sessions` → `pairingSessionId` / `userCode` / `expiresAt`；`POST /api/devices/pairing-sessions/:id/approve` → `secret`（设备密钥）+ device + credential（默认 scope `chat`、`resources.read`、`files.read`、`files.write`）；`GET /api/devices`；`POST /api/devices/:deviceId/revoke`；`POST /api/devices/credentials/:credentialId/revoke`。
+  - 网络模式 `loopback` / `lan` / `custom_remote`（`server-network.json`），默认监听端口 14500。
+  - 手机侧流程：扫码（二维码内容 `{"url":"http://IP:端口","key":"<设备密钥>"}`，沿用第三方 HanaMobile 的约定）或手填地址 + 密钥 → `GET /api/agents` 验通 → 存配置 → 直接进主界面。跳过「资源下载确认 / 资源等待 / 引擎 setup + start」和「模型 / 身份」（那些配置在对面 server 上）。
+  - 壳侧：`InitPrefs` 加 `appMode`（local / remote）、`remoteUrl`、`remoteKey`；`HanaClient` 的 baseUrl 与 token 从这两处取；remote 模式不启本地引擎。
+  - 电脑端出码：在电脑上跑脚本（照 HanaMobile `tools/pair-phone.mjs` 思路：读 `server-info.json` 的 owner token → 建配对会话 → approve → 拿 secret → 出二维码），放 `hana-go-app/tools/`。
+- 理由：本地引擎 356MB 的下载、解压、启动都压在手机上；接入外部设备零安装，直接用对面 PC 的算力、记忆与文件。上游 1.6.1-beta 已经砍掉旧局域网网页登录，新接入要落在设备凭证这套上。
+- 代价：远端不可达的离线与重试要自己处理（本地引擎有前台服务保着）；卡片 / Web 表面的 `baseUrl` 与 cookie 也得跟着指远端；`access.ts` / `devices.ts` 里有一批 `local_only` 路由（`requireLocalOwner`，如 `GET /api/access/summary`、`PUT /api/access/network`）设备凭证调不了；`POST /api/confirm/:confirmId` 不是 local-only，但按 capability 判权（`sessions.write` / `settings.write`），默认设备 scope 里没有，需实测或加 scope。
+- 待定：扫码用相机（加 ZXing 一类依赖）还是先只支持从相册选图；测试靶子（本机 Hana 1.6.74 需把 `server-network.json` 从 loopback 改 `lan` 并重启；或先拿 1.5.118 rootfs 验，其 `.hanako` 里同样有 `devices.json` / `device-credentials.json` / `pairing-sessions.json`，但接口是否一致未验）；「官方云」仍是敬请期待。
