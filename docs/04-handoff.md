@@ -60,6 +60,7 @@ hana-go\                             容器，不是仓库
 - 真机 BRE-AL80 尚未复跑初始化流程；arm64 下除聊天与读目录工具外，卡片、文件、终端等能力未系统回归。
 - S2 卡片内容区空白已在 x86_64 VM 定位并修复（见上），真机 BRE-AL80 待复验；审批条未做；新建会话、附件上传未做；断线重连未做。
 - 首次启动通知权限需手动允许（Android 12 EMUI 弹框）。
+- **系统深浅色切换会崩（2026-12-31 真机复现，未修）**：外观选「跟随系统」（复现值；只要 Activity 活着时系统切深浅就会触发）时，系统切深浅（`adb shell cmd uimode night yes/no`）→ Activity 被重建（`handleRelaunchActivity`）→ `MainActivity.onCreate` 又 `GeckoRuntime.create(this)` → `IllegalStateException: Only one GeckoRuntime instance is allowed`（`MainActivity.kt:91`），应用退回桌面。OPPO PEQM00（Android 13）抓到。根因：`AndroidManifest.xml` 的 `android:configChanges` 只写了 `orientation|screenSize|keyboardHidden`，没有 `uiMode`；且 GeckoRuntime 没做成进程单例。修法：补 `uiMode`（`06-surfaces.md`「待办：折叠屏适配」也要 `configChanges`，一并补），或把 GeckoRuntime 收成单例复用。app 内直接点浅色/深色不崩。
 
 ## 下一步（按顺序）
 
