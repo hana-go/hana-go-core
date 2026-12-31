@@ -50,6 +50,7 @@ progress（2026-12-19 晚）：x86_64 虚拟机测试台（BlissOS 15.9.2 on Vir
 - 卡片渲染的 WebView 池化策略
 - 流式输出的增量渲染与 Hana 的 WS 事件分片对齐（1.5.118 实测事件序见 `04-handoff.md`）
 - 折叠屏适配（展开双栏 / 合上单栏 / 半折叠；排在 S3 池化之前，先补 configChanges 与 WebView 不重建，见 `06-surfaces.md`「待办：折叠屏适配」）
+- 动效（2026-12-31 记）：按 `design/hana-style.md` §1（instant .1s / fast .15s / slow .25s，ease-out cubic-bezier(.16,1,.3,1)）与 §3 落实。现状只有 `HanaToggle` 的 250ms 过渡和聊天 `animateScrollToItem`，其余都是硬切。要补：① onboarding 每页进页 `fade-up 10px` 0.25s ease-out（`InitUi.kt` 里按 `step` 的 when 分支换页）；② 思考 / 工具折叠与消息入场（`ChatUi.kt`，`AnimatedVisibility` / `animateContentSize`）；③ 页面级切换（会话列表 ↔ 聊天页 `ChatUi.kt` 的 `if (cur == null)`、onboarding 各 step、主界面状态切换，用 `AnimatedContent` / `Crossfade` 之类的过渡）；三档 duration 提成常量放 `HanaUi.kt`。
 
 progress（2026-12-19）：S1 原生消息流完成并真机验证（会话列表 / 聊天 / 流式 / 思考与工具折叠 / 输入）；剩余：审批条、断线重连、新建会话（原「密码登录无 sessions.create」的 403 结论随鉴权改 loopback token 作废，需重验）、附件上传。S2 卡片表面落地并真机半验（卡片外壳正确、内容区空白待定位，表面内核用系统 WebView，ADR-0015）。初始化流程（ADR-0012）已在 x86_64 VM 跑通。详见 `06-surfaces.md`「S2 实施记录」与 `04-handoff.md`。
 
@@ -59,6 +60,8 @@ progress（2026-12-20）：S2 内容区空白已定位并修复（Compose Androi
 - [ ] 会话列表、消息、工具调用卡、审批全部原生渲染
 - [ ] 长回复流式不掉帧（目标 60fps，滚动不重建整表）
 - [ ] show_card 正确渲染并可交互
+- [ ] 动效按 hana-style §1/§3：onboarding 进页 fade-up、折叠 / 入场、页面切换过渡
+- [ ] 折叠屏适配：展开双栏 / 合上单栏 / 半折叠（先补 configChanges 与 WebView 不重建，见 `06-surfaces.md`「待办：折叠屏适配」）
 
 ## M3 能力平权（v1.0）
 

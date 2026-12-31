@@ -116,7 +116,7 @@
 }
 ```
 
-- 主页会话不命中这条选择器，照主题 token 走。`styles.css` 根 token 是圆的（input 6 / chat-surface 16 / card 8 / chat-card 8），「新暖纸」`new-warm-paper.css` 把它们压成方的（2 / 3 / 4 / 6）。桌面 appearance.theme 现为 auto，浅色落默认暖纸 → 主页是圆的；我们 HanaTheme 抄的是新暖纸。
+- 主页会话不命中这条选择器，照主题 token 走。`styles.css` 根 token 是圆的（`--radius-input 6`、`--radius-chat-surface 16`、`--radius-card 8`、`--radius-chat-card 8`）；「新暖纸」`new-warm-paper.css` 把它们压成方的（`--radius-input 2`、`--radius-chat-surface 6`、`--radius-card 3`、`--radius-chat-card 4`，同第 1 节）。我们的 HanaTheme 抄的是新暖纸这组（方）。
 - hana-go 的决定：手机端会话页对应主页（home 命名空间），归主题管，就按现在这版新暖纸（方，3/6）。coding 的 0 圆角是 code-chat 那个表面自己的事，不照搬。
 - 以后真做 code 工作区 / code 命名空间会话时，再给那一个表面加同构开关：该表面把圆角 token 全部归 0（对应桌面的 `data-square-corners`），不影响其它页面。横屏/分屏布局另算。
-- **coding 模式强制要求启用 shell 能力**：进入或使用 code 会话时，必须先保证 shell（`exec_command` / 终端）可用且已授权，不满足就不让进 / 明确提示。现状阻碍：手机容器里 bubblewrap 用不了（内核无 user namespaces），`exec_command` 报 `EXEC_COMMAND_EXIT_NONZERO`（见 `04-handoff.md` 已知缺口），这条得先解。
+- **coding 模式强制要求启用 shell 能力**：进入或使用 code 会话时，必须先保证 shell（`exec_command` / 终端）可用且已授权，不满足就不让进 / 明确提示。现状阻碍：手机容器里 bubblewrap 用不了（内核无 user namespaces），`exec_command` 报 `EXEC_COMMAND_EXIT_NONZERO`（见 `../04-handoff.md` 已知缺口），这条得先解。
