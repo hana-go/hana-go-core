@@ -120,3 +120,9 @@
 - hana-go 的决定：手机端会话页对应主页（home 命名空间），归主题管，就按现在这版新暖纸（方，3/6）。coding 的 0 圆角是 code-chat 那个表面自己的事，不照搬。
 - 以后真做 code 工作区 / code 命名空间会话时，再给那一个表面加同构开关：该表面把圆角 token 全部归 0（对应桌面的 `data-square-corners`），不影响其它页面。横屏/分屏布局另算。
 - **coding 模式强制要求启用 shell 能力**：进入或使用 code 会话时，必须先保证 shell（`exec_command` / 终端）可用且已授权，不满足就不让进 / 明确提示。现状阻碍：手机容器里 bubblewrap 用不了（内核无 user namespaces），`exec_command` 报 `EXEC_COMMAND_EXIT_NONZERO`（见 `../04-handoff.md` 已知缺口），这条得先解。
+
+## 7. 越界滑动：只许整体阻尼滑动，不许变形（2026-12-31 定）
+
+- 任何可滑动页面，内容超出界限、又需要视觉提示超限时，**只允许整体元素带阻尼滑动**（rubber band：整体往下 / 往右挪一点再弹回），**不允许变形**（拉伸、挤压、缩放、弧变等）。
+- 具体到 Android / Compose：Android 12+ 默认的 overscroll「stretch」效果就是把内容拉伸，属于变形，得关掉或换掉：`LazyColumn(overscrollEffect = null)`，或 `LocalOverscrollFactory provides null` 全局关（最省事，`Modifier.verticalScroll` 的重载不统一）。要视觉提示就自己写阻尼位移。
+- 抽屉滑出、键盘弹起不算越界提示，不在此列。
