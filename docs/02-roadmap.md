@@ -60,6 +60,12 @@ progress（2026-12-31）：OPPO PEQM00 真机：初始化 v2 从零跑通；S2 �
 
 progress（2027-01-01）：修系统切深浅色崩——`configChanges` 补 `smallestScreenSize|screenLayout|uiMode`（未加 `density`）；`GeckoRuntime` 收成进程级单例（Activity 重建不再二次 create）；系统栏颜色改为跟主题走。`testOfflineDebugUnitTest` 通过；同日 OPPO PEQM00 真机复验通过（跟随系统切 uimode 不崩、pid 不变，横竖屏旋转也不重建）。
 
+progress（2027-01-01 动效）：按 `hana-style` §1/§3 落地——`HanaUi.kt` 新增 `HanaMotionInstant/Fast/Slow`（100/150/250ms）、`HanaEaseOut`、`hanaTween()`、`HanaFadeUp(key)`（alpha 0→1 + 10dp→0，.25s ease-out）；`HanaToggle` 改走 `hanaTween`。`InitUi.kt` 的 `InitFlow` 整页 `when` 包进 `HanaFadeUp(pageKey)`（换页 fade-up）。`ChatUi.kt`：根级 `AnimatedContent` 只管阶段切换（连接中/失败/主界面，fade 250/100ms）；设置浮层改用 `AnimatedVisibility` 叠在主界面之上，1/8 屏宽浅滑入 / 浅滑出 + 淡入淡出（250ms，对称；整页宽度位移太远会像硬切）；会话页 ↔ 新会话页 `AnimatedContent`（fade + 横向 1/16 滑入，进去从右、回退从左）；消息/live 条目 `animateItem`（淡入 250 + 位移 150）；思考过程与工具详情的展开/收起 `AnimatedVisibility`。单测与 online debug 打包通过；OPPO PEQM00 真机验过：设置浮层开合、新会话 ↔ 聊天页切换、带思考 + 工具 + 卡片的真实回复（工具块展开正常、卡片正常显示），全程无崩溃。**未真机验**：onboarding 进页 fade-up（未复跑初始化）、live→定稿条目交接的观感。初始化 → 主界面那一层根切换（`MainActivity.kt`）未加动画。
+
+progress（2027-01-01 外观过渡）：深/浅色切换与雷霆大圆角 + 液态玻璃开关也上了 250ms 过渡——`HanaTheme.kt` 存「显示中的调色板 + 玻璃因子」两个 state，`HanaThemeAnimator()`（放在 `MainActivity.HanaRoot` 根部）在切换时逐帧 lerp（18 个颜色 + 卡片透明度/highlight 描边），首次组合直接落到目标不播动画；`HanaRadiusDp` 改成 `animateDpAsState`（3dp ↔ 16dp）；`HanaRoot` 在组合期读 `Bg / isDark`，让系统栏颜色跟着逐帧重设（之前只在 `themeMode` 变化那一下重设，过渡时会残留旧色）。真机：深↔浅、玻璃开↔关切换后颜色/圆角/描边/系统栏都落到目标、无崩溃，测试后恢复浅色 + 玻璃关。注：`MaterialTheme` 的 colorScheme 仍瞬切（主要颜色都走 HanaTheme token，影响小）；卡片 WebView 内部颜色不跟主题走。
+
+progress（2027-01-01 引擎启动页）：换成桌面启动页 splash 的样式（图先不做）——`HanaUi.kt` 新增 `HanaSpinner`（accent-light 轨道 + accent 1/4 弧，1.2s 匀速转）与 `HanaSplashLines`（桌面 `splash.lines` 10 条随机文案，`{name}` 换助手名，每 3s 淡出 0.4s 换行再淡入）。`InitUi.kt` 的 `WaitingScreen`（等待 / 首次准备）与 `MainActivity.kt` 的 `EngineEmptyScreen`（INSTALLING / STARTING / READY）都换成：圆环 + 随机一行 + `HANAAGENT` 字标 + 小字状态（带百分数）；出错分支仍保留原来的标题 + 错误 + 重试 + 日志；助手名取 `pendingSetup.identity.agentName`，没有就 Hanako。真机（OPPO PEQM00）：启动时抓到新启动页（圆环在转、文案「风穿过那些旧对话」、正在启动引擎），无崩溃。
+
 验收：
 - [x] 会话列表、消息、工具调用卡、审批全部原生渲染（2026-12-31 真机；会话列表改抽屉式，默认落地为新会话页）
 - [ ] 长回复流式不掉帧（目标 60fps，滚动不重建整表）

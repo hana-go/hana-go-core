@@ -49,8 +49,8 @@ hana-go\                             容器，不是仓库
 - VM：`127.0.0.1:5599`（见上）。
 - GitHub：凭据在工作区外本地 secrets 目录的 `github_token.txt`（账号 ji-or-ji）；访问走本机 FastGithub，`curl` 已配 `--ssl-no-revoke`，`web_fetch` 读不了 GitHub，用 `curl`。组织 **`hana-go`**，公开仓库 `hana-go/hana-go-core`、`hana-go/hana-go-app`、`hana-go/hana-go-engine`，默认分支 `main`；CI：app 仓 `.github/workflows/build-apk.yml`（ubuntu-24.04 runner，从 release `v0.1.0-m1` 的 asset 取 `rootfs-arm64.payload` 再打 debug APK）；engine 仓 `.github/workflows/build-rootfs.yml`（ubuntu-24.04-arm，`workflow_dispatch`，从 openhanako 源码构建并打 rootfs）。
 - 本地 `assets/runtime/rootfs.payload` 现在是 x64 那份（358,339,295 B，gitignore）；回 arm64 构建记得换回 `_lab\arm64\rootfs-arm64.payload`。x86_64 切换要手改 `build.gradle.kts` 两行（abiFilters + geckoview 依赖）并换 payload，未做成 gradle 属性。
-- 版本：`versionName = 0.2.0-alpha-1.5.118-beta`（ADR-0014），`versionCode = 2`。三仓 `main` 与 origin 同步。
-- 先行版：`v0.2.0-alpha-1.5.118-beta` 已发（GitHub prerelease，资产 `hana-go-app-0.2.0-alpha-1.5.118-beta-arm64-debug.apk` + `.sha256`，手工构建）。后续发版按 `hana-go-app/RELEASING.md`（推 `v*` tag 触发 CI 自动出资产，release 由 workflow 建/覆盖）。
+- 版本：`versionName = 0.4.0-alpha-1.5.118-beta`（ADR-0014），`versionCode = 4`。
+- 先行版：最新 `v0.4.0-alpha-1.5.118-beta`（GitHub prerelease，CI 自动出 offline / online 两个 APK + `.sha256`）；上一版 `v0.3.0-alpha-1.5.118-beta`（初始化 v2）、`v0.2.0-alpha-1.5.118-beta`（手工构建）。发版按 `hana-go-app/RELEASING.md`（推 `v*` tag 触发 CI 自动出资产，release 由 workflow 建/覆盖，正文用 API 补写）。
 
 ## 未验证 / 已知缺口（当作假设）
 

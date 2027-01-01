@@ -14,7 +14,7 @@
 
 现状：壳里没有检查 / 下载 / 安装代码，靠 `adb install` 或手动传 APK。
 
-- **版本比较**：`versionCode`（当前 3）；`versionName` 按 ADR-0014 带适配引擎版本（0.3.0-alpha-1.5.118-beta）。
+- **版本比较**：`versionCode`（当前 4）；`versionName` 按 ADR-0014 带适配引擎版本（0.4.0-alpha-1.5.118-beta）。
 - **前提：固定签名**。仓库里没有 `signingConfigs` / keystore（全仓 grep 零命中），现在走的是 AGP 默认 debug 签名——本机用本机的 debug keystore，GitHub 托管 runner 每次运行自己生成一个新的。后果：本机打的包和 CI 打的包不能互相覆盖，两次 CI 构建之间也不能覆盖。**壳更新之前必须先固定一个签名**（正式 keystore），否则下载来的 APK 覆盖安装会被系统拒绝（签名不一致）。
 - **更新源**：release 资产（APK + `.sha256`）。约束：
   - online 包约 103 MB（本机构建在 103–104 MB 之间漂），贴近 Gitee 单附件 100M 的上限，基本没有余量（100M 是 1000 还是 1024 进制没实测）；Gitee 还有单仓库附件总量 1G 的约束（`v0.1.0-m1` release 已占 4×90 MB 分卷）。
