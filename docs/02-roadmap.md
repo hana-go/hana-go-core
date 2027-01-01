@@ -72,6 +72,7 @@ progress（2027-01-01）：修系统切深浅色崩——`configChanges` 补 `sm
 - 终端、文件浏览、插件安装与配置
 - 代码工作区（code 命名空间会话）：表面圆角归零的同构开关（对应桌面 `[data-square-corners]`，见 `design/hana-style.md` 第 6 节）；**coding 模式强制要求启用 shell 能力**（`exec_command` / 终端可用且已授权），不满足就不让进。前置阻碍：手机容器里 bwrap 用不了，`exec_command` 现在报 `EXEC_COMMAND_EXIT_NONZERO`，得先解
 - Studio / workbench 的移动端形态
+- 右侧工作室（2027-01-01 定，归 M3）：桌面会话右侧那块（`rightWorkspace`，中文包叫「右侧工作室」），移动端**像左侧会话抽屉那样用右抽屉**（窄屏从右边拉出，同一套往返手势）。内容照桌面拆：两个 tab「对话文件 / 工作室」；区块 进程（todos）、子对话、子助手、Workflow、本次对话（模型 / 授权目录）；面板菜单 浏览器 / 预览 / 后台任务 / 终端 / 工作区 / 改动；「笺」收起展开。归属：「对话文件、进程」数据现成（`GET /api/sessions/messages` 带 `sessionFiles`、`todos`），可以早做；浏览器 / 预览复用 FullSurface；终端 / 工作区 / 改动 / 后台任务要等 shell 沙盒那件事有解（bwrap 已判死路）；子对话 / 子助手 / Workflow 依赖多 Agent 能力（M3 现列「多 Agent 切换、记忆浏览」，这几个未单列，排期待定）；模型 / 授权目录与设置页重叠。详见 `06-surfaces.md`「待办：右侧工作室」。
 - Bridge 配置（微信 / QQ / Telegram / 飞书）
 - 多 Agent 切换、记忆浏览
 

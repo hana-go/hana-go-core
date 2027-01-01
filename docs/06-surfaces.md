@@ -287,3 +287,18 @@ iframe URL 查询参数：`hana-host-origin`、`hana-theme`、`hana-css`、`plug
 - **Web 表面不重建**：切布局时聊天树的 WebView 不能因为换分支被销毁（AndroidView 重建 = 卡片状态丢）。保法：WebView 留在同一 composition 位置（`movableContentOf` 或把节点状态提到 Activity 级 ViewModel），只改宽度约束。尺寸变化走已有的 `hana.card-resize` 上报。
 - **验证缺口**：没有折叠屏真机（BRE-AL80 是直板）。可用 Android Studio Resizable 模拟器（Fold/Tablet 形态）或 BlissOS VM 改尺寸；但 `adb shell wm size` 只出窗口变化、不给 `FoldingFeature`，铰链相关只能靠模拟器或真折叠设备验。
 - **风险待验**：targetSdk 28 在 Android 12+ 大屏兼容模式。我们没锁方向（代码里也没有 `requestedOrientation`）、没设 `maxAspectRatio`、没 `resizeableActivity=false`（API 24+ 默认 true），按官方文档属可调整大小、不进信箱模式 / 尺寸兼容模式，需实测确认。华为内屏「平行视界」可能强制双栏，要跟自绘双栏撞不撞在真机上看。外屏约 360dp，现在的聊天页版式是按 VM 上约 412dp 宽调的，外屏要复查边距与 composer。
+
+## 待办：右侧工作室（2027-01-01 记，归 M3）
+
+结论：桌面会话右侧那块（中文包的键名 `rightWorkspace`，标签叫「右侧工作室」）之前在我们所有文档里都零出现（`rightWorkspace` 这个部分和「右侧工作室」这个说法零命中；搜索只找到左侧抽屉与设置页的双栏，黑板 / `chalkboard` 作为「工作室」tab 的内容在本文与 `design/settings.md` 里已有提及）。2027-01-01 定：**归 M3，移动端像左侧会话抽屉那样做右抽屉**。
+
+- **桌面构成**（从 1.6.74-beta 中文语言包核对）：两个 tab「对话文件 / 工作室」（`rightWorkspace.tabs`）；区块：进程（todo）、子对话、子助手、Workflow、本次对话（模型 / 授权目录）；面板菜单：浏览器 / 预览 / 后台任务 / 终端 / 工作区 / 改动（`chalkboard.panelMenu`，挂在「工作室」tab 黑板标题栏的右槽位菜单上）；「笺」的收起 / 展开。
+- **形态**：窄屏从右侧拉出抽屉（end drawer），和左侧会话抽屉同一套往返手势与圆角规则（圆角跟 `HanaRadiusDp` 走）；宽屏 / 折叠展开时是否常驻右栏后议。
+- **实现注意**：Compose 的 `ModalNavigationDrawer` 同时只支持一侧，左右两个抽屉要么自己处理（两个 drawer 状态互斥），要么手写一个右抽屉；右侧边缘手势要避开系统返回手势区。
+- **内容归属**：
+  - 对话文件（`sessionFiles`，含中间产物分组、搜索、排序、预览、打开、定位、下载、复制路径 / 复制 N 个路径、发送到 Bridge、钉为卡片、过期状态）、进程（`todos`）：`GET /api/sessions/messages` 已经有这两个字段，数据现成，可以早做。
+  - 浏览器 / 预览：复用 FullSurface Web 表面（S2 已落地；容器层可复用，浏览器地址栏与文件预览的具体形态实现时定）。
+  - 终端 / 工作区 / 改动 / 后台任务：等 shell 沙盒那件事有解（`bwrap` 已判死路，`exec_command` 现在报 `EXEC_COMMAND_EXIT_NONZERO`）。
+  - 子对话 / 子助手 / Workflow：依赖多 Agent 能力（M3 现列「多 Agent 切换、记忆浏览」，这几个未单列，排期待定）。
+  - 本次对话的模型 / 授权目录：与设置页的模型、权限有重叠，并到设置页或在这里给入口待定。
+
