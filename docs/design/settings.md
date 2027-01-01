@@ -89,7 +89,7 @@
   - 模型与服务商：读 `GET /api/agents/:id/config`，显示服务商 / Base URL / API 类型；可改主模型 ID 与 API Key，保存走 `PUT /api/agents/:id/config`（只写 `providers.<name>.{base_url,api,api_key}` 与 `models.chat{id,provider}`；API Key 没改动就不带 `api_key` 字段；主模型改了才顺带 `PUT /api/preferences/models` 把 utility 指过去；不重写 `providers.<name>.models` 与 `api.provider`）。
   - 引擎：状态 / 端口 / 进度 / 错误，重试或下载引擎，日志（`EngineHost` 环形缓冲）。
   - 权限：通知授权状态（回到页面重查）+「去授权」跳系统通知设置。
-  - 关于：应用版本号、引擎版本（2027-01-01 加，见 `update.md`「进度」）、引擎端口。
+  - 关于：应用版本号、引擎版本（2027-01-01 加，见 `update.md`「进度」）、引擎端口、更新渠道、更新状态区；底部「历史版本 ›」进单独一页（页标题变「历史版本」、返回链接变「‹ 关于」）。
   - 应用设置贡献：`GET /api/settings/snapshot` 的 `contributedSettingsTabs` 里 `kind == "schema"` 的自动列出（PC Status、Flomo 等），通用表单：boolean → 开关，number/integer → 数字输入，string → 输入框（`sensitive` 当密码框），有 `enum` 的当选项列表；只画 boolean / integer / number / string，schema 里的 object / array 字段跳过、不提交；保存 `PUT /api/settings/contributions/:id/config {values}`，成功后把新 values 写回内存里的贡献列表（离开再进来不会回旧值）。
 - **代码**：`app/src/main/kotlin/com/hanago/app/SettingsUi.kt`（新）；`ChatUi.kt` HanaApp 入口与抽屉；`MainActivity.kt` 把主题/玻璃/引擎状态传进 HanaApp；`data/HanaClient.kt` 加 `listSettingsContributions` / `saveSettingsContribution`；`data/Models.kt` 加 `SettingsContribution`；`InitUi.kt` 能力清单/授权两个 helper 改 internal 共用；单测 `SettingsLogicTest`。`:app:testOfflineDebugUnitTest` 通过。
 - **没做**：`app-ui` / `native` 型贡献；「我与助手」组；字段级搜索；折叠形态切换的 WebView 不重建（本版没有 WebView 详情页，之后接 `app-ui` 时再做）。

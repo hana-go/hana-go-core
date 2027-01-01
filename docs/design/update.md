@@ -34,10 +34,11 @@
 
 - **渠道**：两档——**稳定版（默认）**：只算非 prerelease 的正式发布；**先行版**：跟最新一个 release（含 prerelease）。设置项在「关于」页里一行「更新渠道」，切换后立刻重查；只影响往后收哪个渠道，不往回降版本。仓库里现在全是 prerelease，选稳定版时关于页显示「已是最新（暂无正式版）」，不拿先行版顶替。版本块旁边 prerelease 挂一枚「先行版」小标签（当前装着的版本按同样口径挂）。
 - **正式版判定**（照 ADR-0014）：看版本串里**自己版本号那一段**——带 `alpha` / `beta` / `rc` 代号的是先行版（release 标 prerelease），不带的（如 `v1.0.0-1.5.118-beta`）是正式版（release 不标 prerelease）。注意引擎适配版本自带的 `-beta` 不算（`1.5.118-beta` 是引擎的代号，不是壳的）。GitHub Actions 建 release 时按这条自动判断，不再一律 `--prerelease`。
-- **版本清单**：静态 `update.json`，由 CI 在 tag 构建后自动生成并提交到 `main`；更新说明（notes）取自 annotated tag 的 tag message，同一份文字也当 release 正文（单一来源，发版改成 `git tag -a … -m "…"`）。按渠道各一条 `channels.stable` / `channels.beta`（`beta` 键即先行版；可空），每条带 versionCode / versionName / prerelease / tag / 包文件名 / 大小 / sha256 / notes。Gitee 的 `main` 优先，GitHub 与 eventuath 镜像同构（2027-01-01 已落码：workflow 生成 `update.json` 并带 `[skip ci]` 推回 main，发版步骤改成 annotated tag；发布后要把 main 推到 Gitee，否则 Gitee 上旧清单会把客户端留在「已是最新」）。
+- **版本清单**：静态 `update.json`，由 CI 在 tag 构建后自动生成并提交到 `main`；更新说明（notes）取自 annotated tag 的 tag message，同一份文字也当 release 正文（单一来源，发版改成 `git tag -a … -m "…"`）。按渠道各一条 `channels.stable` / `channels.beta`（`beta` 键即先行版；可空），每条带 versionCode / versionName / prerelease / tag / 包文件名 / 大小 / sha256 / notes；顶层 `history` 数组是历史记录（最近 20 条，新的在前，每版 `{versionCode, versionName, prerelease, tag, notes}`，CI 发版时插入同 versionCode 覆盖）。Gitee 的 `main` 优先，GitHub 与 eventuath 镜像同构（2027-01-01 已落码：workflow 生成 `update.json` 并带 `[skip ci]` 推回 main，发版步骤改成 annotated tag；发布后要把 main 推到 Gitee，否则 Gitee 上旧清单会把客户端留在「已是最新」）。
 - **检查时机**：① 关于页打开自动查一次（先用冷启动预取的结果秒出，再后台刷新）；② 关于页「检查更新」按钮随时手动查；③ 冷启动后静默查一次，结果 + 时间戳存 prefs，24h 节流，失败静默。不做后台定时轮询、通知栏推送、启动弹窗。
 - **提示位置**：只在关于页——一个「新版本 x.y.z」块（版本号 + 「先行版」标签 + 更新说明 + 主按钮）。设置列表的条目、抽屉里的设置入口都不挂提示。
 - **更新说明**：tag message（→ notes）随清单下发；新版块默认显示前三行，点「展开」看全；剥掉 markdown 符号按行排，不引渲染库。
+- **历史版本**（2027-01-01 加）：关于页底部入口「历史版本 ›」进单独一页（页面标题换成「历史版本」、顶部返回链接变「‹ 关于」，系统返回键先回关于页）；列表来自 `update.json` 的 `history`，每条 版本名 + 先行版标签 + 剥掉 markdown 符号的说明；空时「暂无更新记录」；冷启动预取缓存也带 `history`，不联网也能看。
 - **状态字与按钮**：`检查更新` → `检查中…` → `已是最新` / `已是最新（暂无正式版）`；新版块 `新版本 x.y.z` + 主按钮 `下载更新` → `正在下载 42%` + `取消` → `校验中…` → `下载完成，正在打开安装器…` → 安装器回来 `已更新到 x.y.z` / `安装未完成 · 重试`；下载失败 `下载失败：具体原因` + `重试`（自动换下一个源）。半截包不续传。进度目前是百分比文字，没画进度条。
 
 ## 2. 引擎 rootfs 更新
@@ -61,6 +62,8 @@
 4. Gitea（hub.eventuath.com）附件上限待核；Gitee 100M 口径已实测（见上），Gitee 总附件 1G 要按发版节奏盯（发版前算 payload + online 累计）。
 
 ## 进度
+
+progress（2027-01-01 真机验证，OPPO PEQM00 / Android 13，重装 0.4.0 online 包 → 初始化 v2 从零走通）：关于页应用版本挂「· 先行版」、引擎版本 1.5.118-beta、渠道切换正常（稳定版默认显示「已是最新（暂无正式版）」，切先行版→「已是最新」，切换瞬间「检查中…」）。发 `v0.5.0-alpha-1.5.118-beta`（annotated tag）后 CI 写出 `update.json`；手机切先行版→新版块（新版本 + 先行版标签 + 说明三条可展开 + 下载更新）；点下载更新 → 正在下载 x%（Gitee 源，103MB 约 40s）→ 未授「安装未知应用」→ 「需要允许安装未知应用」+ 跳系统设置（toggle 打开后回关于页点「重试」→ 系统安装器弹出，显示版本 0.5.0-alpha… / 98.6 MB）。ColorOS 安装器的「安装」按钮 `adb input tap` 点不动（系统界面不吃注入），用 `pm install -r` 代劳 → 覆盖安装成功、数据保留（引擎端口 26791 不变）、关于页显示 0.5.0-alpha… · 先行版 + 「已是最新」。**已更新到 x.y.z 未在真机看到**：升级后 `init` 设了 Installed，但进关于页的静默刷新把它顶成「已是最新」；已改成 quiet 刷新保留 Installed（待下版验证）。
 
 progress（2027-01-01）：壳 APK 自更新客户端与 CI 落码（未真机、未实跑 CI）。新增 `UpdateCenter.kt`（`UpdateChannel` / `UpdateInfo` / `UpdateState` 十个状态 / `AppUpdate` 单例：init、冷启动 24h 节流预取、`checkNow(quiet)`、切渠道重查、流式下载 + sha256 校验 + 可取消、FileProvider 拉起系统安装器、ON_RESUME 结算已安装/未安装）；关于页加「更新渠道」两选与状态区；`AndroidManifest` 加 `REQUEST_INSTALL_PACKAGES` 与 FileProvider；`InitPrefs` 加渠道/上次检查/预取缓存/待安装记录；单测 `UpdateLogicTest`。CI：`build-apk.yml` 发 release 时正文取 annotated tag message、生成 `update.json` 并 `[skip ci]` 推回 main（正式版同时写 stable/beta，幂等）。**未做**：进度条（只写百分比文字）、真机验证、首次真实发版验证 CI 链路。
 
