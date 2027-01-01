@@ -72,7 +72,7 @@
 ## 未决
 
 1. 应用（Hana v2 Apps）里 `app-ui` 型（如 Token 用量）与 `native` 型的设置页：手机端要不要接（WebView / 降级提示）。
-2. 「我与助手」组（我 / 助手 / 记忆等 tab）的条目与表单。
+2. 「我与助手」组：两页已在 0.6.0 落地（见上）；「想做的事」开关与新建/头像上传/导出助手还没做。
 3. 搜索索引粒度：第一版只做条目级（标题 + 别名），桌面是字段级。
 4. `06-surfaces.md` 里「设置里的插件 tab 走 FullSurface（Web 表面）」的原假设要改：schema 型贡献可以走原生通用表单，只有自定义 `ui.route` 才走 Web 表面。
 5. schema 里的 `object` / `array` 字段本版跳过（不画、不提交）；敏感字段在 snapshot 里是否真值、`sensitive` 字段保存时是否要特殊处理，待核。
@@ -84,6 +84,9 @@
 - **布局**：`SettingsUi.kt` 的 `SettingsScreen`；宽度 ≥ 600dp 双栏（260dp 导航 + 右详情），窄屏 列表 ↔ 详情；入口状态只两个：`selectedId` + `detailShown`。跨形态：窄屏在详情时展开 → 双栏高亮同一条目；宽屏合上 → 留在当前详情页；返回键：详情 → 列表 → 退出设置（设置最外层）。导航行高亮规则：宽屏左栏常驻，高亮当前条目表示「现在在哪」；窄屏列表是整页，不保留上次选中的高亮，只做按下反馈（浅底色 100ms）。
 - **过渡**（2027-01-01）：窄屏列表 ↔ 详情用 `AnimatedContent`（淡入 250ms + 横向 1/16 滑入，进详情从右、回列表从左）；宽屏右栏换条目淡入淡出（250/150ms）；导航行背景与字色用 `animateColorAsState` 100ms。
 - **搜索**：导航顶「搜索设置」框，本地过滤标题 + 别名（条目级，不做字段级）；清空按钮同桌面。
+- **条目**（「我与助手」组，2027-01-01 加，0.6.0 首次上）：
+  - 我：个人资料（名字 → `PUT /api/config {user:{name}}`；关于你 → `GET/PUT /api/user-profile`）、我的一天什么时候结束（`day_boundary_hour` 0–8，`PUT /api/config`，选即存）、Token 用量（`GET /api/usage/llm/summary?since=`、`GET /api/usage/llm/daily?since=&until=`：四个数 + 近 30 天每日活动热图 + 「刷新用量」）。头像上传、账号区块不做（桌面自己写「未配置账号服务」）。
+  - 助手：顶部 agent 横条（`GET /api/agents?projection=mobile-settings`）；名字（`agent.name`）、助手模型（`models.chat {provider,id}`，无供应商时给提示）、思考强度（`thinking_level` **全局** off/low/medium/high/max）、身份简介（`/api/agents/:id/identity`）、AGENTS.md（`/api/agents/:id/agents-md`）、保存一起改；记忆：启动记忆开关（`memory.enabled`）、编译记忆文本（`GET /api/memories/compiled`）、指定记忆（`pinned` 读写，客户端读→改→整表 PUT）、清除记忆（`DELETE /api/memories`，两次确认）；经验：启用开关（`experience.enabled`，开后才 GET/PUT `/api/agents/:id/experience`）；工具调用模式（`tool_call_mode`：minimal 极简 / light 轻量 / standard 常规 / full 全量，选即存）。不做：「想做的事」开关（引擎字段未确认）、新建助手 / 上传头像 / 导出助手。
 - **条目**（「应用」组）：
   - 外观：主题三选一 + 雷霆大圆角 / 液态玻璃开关，即时生效（不走保存按钮，与 onboarding 外观页一致）。
   - 模型与服务商：读 `GET /api/agents/:id/config`，显示服务商 / Base URL / API 类型；可改主模型 ID 与 API Key，保存走 `PUT /api/agents/:id/config`（只写 `providers.<name>.{base_url,api,api_key}` 与 `models.chat{id,provider}`；API Key 没改动就不带 `api_key` 字段；主模型改了才顺带 `PUT /api/preferences/models` 把 utility 指过去；不重写 `providers.<name>.models` 与 `api.provider`）。
@@ -91,6 +94,7 @@
   - 权限：通知授权状态（回到页面重查）+「去授权」跳系统通知设置。
   - 关于：应用版本号、引擎版本（2027-01-01 加，见 `update.md`「进度」）、引擎端口、更新渠道、更新状态区；底部「历史版本 ›」进单独一页（页标题变「历史版本」、返回链接变「‹ 关于」）。
   - 应用设置贡献：`GET /api/settings/snapshot` 的 `contributedSettingsTabs` 里 `kind == "schema"` 的自动列出（PC Status、Flomo 等），通用表单：boolean → 开关，number/integer → 数字输入，string → 输入框（`sensitive` 当密码框），有 `enum` 的当选项列表；只画 boolean / integer / number / string，schema 里的 object / array 字段跳过、不提交；保存 `PUT /api/settings/contributions/:id/config {values}`，成功后把新 values 写回内存里的贡献列表（离开再进来不会回旧值）。
+- **自动保存与底部提示**（2027-01-01）：「我」「助手」两页所有改动即改即存——开关/选项/下拉选即写，文字输入停手 1 秒后自动保存，去掉了保存按钮；保存成功时设置浮层底部出一行小字「已自动保存」（1.8s 后消失），失败红字「保存失败：原因」并回滚控件。外观页的主题 / 玻璃开关、关于页的更新渠道切换也接这条提示。「模型与服务商」仍保留它自己的保存按钮。
 - **代码**：`app/src/main/kotlin/com/hanago/app/SettingsUi.kt`（新）；`ChatUi.kt` HanaApp 入口与抽屉；`MainActivity.kt` 把主题/玻璃/引擎状态传进 HanaApp；`data/HanaClient.kt` 加 `listSettingsContributions` / `saveSettingsContribution`；`data/Models.kt` 加 `SettingsContribution`；`InitUi.kt` 能力清单/授权两个 helper 改 internal 共用；单测 `SettingsLogicTest`。`:app:testOfflineDebugUnitTest` 通过。
 - **没做**：`app-ui` / `native` 型贡献；「我与助手」组；字段级搜索；折叠形态切换的 WebView 不重建（本版没有 WebView 详情页，之后接 `app-ui` 时再做）。
 - **真机验证（2027-01-01，OPPO PEQM00 / Android 13，online debug 包）**：

@@ -209,3 +209,7 @@ PUT /api/agents/<id>/config
 仍待：
 - arm64 真机（BRE-AL80）复跑整条流程（真机尚未实跑这个流程）。
 - `POST /api/web-auth/login {credential: token}` 换 cookie 的实际效果——VM 流程里 `exchangeWebSession` 未报失败，但卡片渲染未验（卡片内容区空白在查，见 `06-surfaces.md` S2 记录）。
+
+## 进度（2027-01-01）
+
+- 初始化等待引擎页（InitUi 的 WaitingScreen）照桌面 splash.preparing：圆环下面改成一行字「{agent名} 正在准备新家……」（名字取 pendingSetup.identity.agentName，空则 Hanako），不再播随机 splash 文案；非初始化的引擎启动页（MainActivity 的 EngineEmptyScreen）仍照桌面 splash.lines 轮流播随机文案。
