@@ -17,10 +17,10 @@
 - **版本比较**：`versionCode`（当前 4）；`versionName` 按 ADR-0014 带适配引擎版本（0.4.0-alpha-1.5.118-beta）。
 - **前提：固定签名**。仓库里没有 `signingConfigs` / keystore（全仓 grep 零命中），现在走的是 AGP 默认 debug 签名——本机用本机的 debug keystore，GitHub 托管 runner 每次运行自己生成一个新的。后果：本机打的包和 CI 打的包不能互相覆盖，两次 CI 构建之间也不能覆盖。**壳更新之前必须先固定一个签名**（正式 keystore），否则下载来的 APK 覆盖安装会被系统拒绝（签名不一致）。
 - **更新源**：release 资产（APK + `.sha256`）。约束：
-  - online 包约 103 MB（本机构建在 103–104 MB 之间漂），贴近 Gitee 单附件 100M 的上限，基本没有余量（100M 是 1000 还是 1024 进制没实测）；Gitee 还有单仓库附件总量 1G 的约束（`v0.1.0-m1` release 已占 4×90 MB 分卷）。
+  - online 包约 103 MB（本机构建在 103–104 MB 之间漂）。**2027-01-01 实测**：Gitee 单附件上限按 100 MiB 口径，103,322,392 B 的 online 能传；458,113,003 B 的 offline 报「文件大小已超出限制：100 MB」。Gitee 还有单仓库附件总量 1 GB 的硬限制（`v0.1.0-m1` 的 payload 四卷占 356 MB，2027-01-01 起 Gitee 只多挂一个 online 包 ≈103 MB，发版前要算额度，不够先清旧 release 附件）。
   - self-hosted Gitea（`hub.eventuath.com`）的附件上限受它自己的 `app.ini` 控制，没核过，待定。
   - GitHub release 没有这个限制；`.github/workflows/build-apk.yml` 在推 tag 或传 `release_tag` 时会把 offline / online 两个 APK 连同同名 `.sha256` 挂上去。
-  - **现状：Gitee 与 eventuath 上目前都没有 APK**（CI 只传 GitHub release）。按 Gitee → GitHub → eventuath 的源顺序，Gitee 分卷方案落地前壳更新实际只能走 GitHub。
+  - **现状（2027-01-01 起）**：GitHub release 有 offline / online 两个包（CI 自动传）；Gitee release 手工镜像 online 包 + sha256（offline 放 GitHub）；eventuath 仍没有 APK。
 - **下载**：可复用 `EngineDownloader` 的流式下载 + sha256 校验思路（现在是给 rootfs 写的，可泛化）；下到 cacheDir，对 release 里的 `.sha256` 校验。
 - **安装**：manifest 加 `REQUEST_INSTALL_PACKAGES`（targetSdk 28，需要用户允许「未知来源」）；用 FileProvider 给 content:// URI，`ACTION_VIEW` + `application/vnd.android.package-archive` + `FLAG_GRANT_READ_URI_PERMISSION`，系统弹安装确认。覆盖安装保数据（prefs、`files/runtime/rootfs` 都在，同签名前提下）。
 - **检查**：要读各源的最新版本信息（release API 或一个静态版本清单 JSON，形式待定）。
@@ -40,9 +40,9 @@
 
 ## 未决
 
-1. 版本清单形式：release API（Gitee / GitHub / Gitea）还是静态 manifest JSON；Gitee 分卷后的 APK 命名与校验方式；**Gitee 上目前没有 APK**，分卷方案落地前壳更新只能走 GitHub。
+1. 版本清单形式：release API（Gitee / GitHub / Gitea）还是静态 manifest JSON；Gitee 上只有 online 包（只挂 online，2027-01-01 约定），壳更新要看 online，offline 用户要更新时只能走 GitHub 或手动装。
 2. 引擎更新的数据方案：备份回填 vs 数据迁出 rootfs。
 3. 提示形态：关于页 / 设置页的更新提示长什么样。
 4. offline / online 两个包怎么处理跨包更新；**固定签名（正式 keystore）**。
 5. 引擎首次下载的源顺序（Gitee → eventuath → GitHub）与更新源顺序（Gitee → GitHub → eventuath）要不要统一。
-6. Gitea（hub.eventuath.com）附件上限、Gitee 100M 口径（1000 / 1024）待实测。
+6. Gitea（hub.eventuath.com）附件上限待核；Gitee 100M 口径已实测（见上），Gitee 总附件 1G 要按发版节奏盯（发版前算 payload + online 累计）。
