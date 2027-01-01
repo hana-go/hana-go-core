@@ -7,7 +7,7 @@
 - **更新源顺序**：Gitee → GitHub → eventuath（Gitea）。注意这和引擎首次下载的现顺序（`EngineDownloader.MIRRORS`：Gitee 分卷 → eventuath → GitHub）不一样，要不要统一待定。
 - **壳 APK 走系统安装器**：下载完拉起系统安装确认框，用户点安装（「和普通应用升级一个逻辑，用户会理解」），不做静默自更新。
 - **顺序**：先把引擎版本显示在关于页 → 壳 APK 更新 → 最后做引擎更新（它要先解决数据迁移与产物发布）。
-- **检查时机**：关于 / 设置里手动「检查更新」+ 启动时静默看一眼（有更新就在关于页给提示）。
+- **检查时机**：关于页手动「检查更新」+ 启动时静默看一眼（有更新就在关于页给提示）。
 - **应用 / 插件更新**归引擎自己（引擎侧已有 `/api/extensions/market/*`、`/api/extensions/updates`、`/api/extensions/:ref/update`、`/api/extensions/install` 等，应用侧有 `/api/apps`；注意 1.5.118-beta 里没有 `/api/plugins/marketplace` 这个路由），壳不做更新逻辑，最多在设置页留入口。
 
 ## 1. 壳 APK 更新（com.hanago.app）
@@ -28,7 +28,17 @@
   - **现状（2027-01-01 起）**：GitHub release 有 offline / online 两个包（CI 自动传）；Gitee release 手工镜像 online 包 + sha256（offline 放 GitHub）；eventuath 仍没有 APK。
 - **下载**：可复用 `EngineDownloader` 的流式下载 + sha256 校验思路（现在是给 rootfs 写的，可泛化）；下到 cacheDir，对 release 里的 `.sha256` 校验。
 - **安装**：manifest 加 `REQUEST_INSTALL_PACKAGES`（targetSdk 28，需要用户允许「未知来源」）；用 FileProvider 给 content:// URI，`ACTION_VIEW` + `application/vnd.android.package-archive` + `FLAG_GRANT_READ_URI_PERMISSION`，系统弹安装确认。覆盖安装保数据（prefs、`files/runtime/rootfs` 都在，同签名前提下）。
-- **检查**：要读各源的最新版本信息（release API 或一个静态版本清单 JSON，形式待定）。
+- **检查**：读静态 `update.json`（见下「界面与流程」）。
+
+### 界面与流程（2027-01-01 定）
+
+- **渠道**：两档——**稳定版（默认）**：只算非 prerelease 的正式发布；**先行版**：跟最新一个 release（含 prerelease）。设置项在「关于」页里一行「更新渠道」，切换后立刻重查；只影响往后收哪个渠道，不往回降版本。仓库里现在全是 prerelease，选稳定版时关于页显示「已是最新（暂无正式版）」，不拿先行版顶替。版本块旁边 prerelease 挂一枚「先行版」小标签（当前装着的版本按同样口径挂）。
+- **正式版判定**（照 ADR-0014）：看版本串里**自己版本号那一段**——带 `alpha` / `beta` / `rc` 代号的是先行版（release 标 prerelease），不带的（如 `v1.0.0-1.5.118-beta`）是正式版（release 不标 prerelease）。注意引擎适配版本自带的 `-beta` 不算（`1.5.118-beta` 是引擎的代号，不是壳的）。GitHub Actions 建 release 时按这条自动判断，不再一律 `--prerelease`。
+- **版本清单**：静态 `update.json`，由 CI 在 tag 构建后自动生成并提交到 `main`；更新说明（notes）取自 annotated tag 的 tag message，同一份文字也当 release 正文（单一来源，发版改成 `git tag -a … -m "…"`）。按渠道各一条 `channels.stable` / `channels.beta`（`beta` 键即先行版；可空），每条带 versionCode / versionName / prerelease / 包文件名 / 大小 / sha256 / notes。Gitee 的 `main` 优先，GitHub 与 eventuath 镜像同构。**待实现**：CI 生成 update.json、annotated tag / release 正文取 tag message 都还没落码，现在发版仍是轻量 tag + 手写正文。
+- **检查时机**：① 关于页打开自动查一次（先用冷启动预取的结果秒出，再后台刷新）；② 关于页「检查更新」按钮随时手动查；③ 冷启动后静默查一次，结果 + 时间戳存 prefs，24h 节流，失败静默。不做后台定时轮询、通知栏推送、启动弹窗。
+- **提示位置**：只在关于页——一个「新版本 x.y.z」块（版本号 + 「先行版」标签 + 更新说明 + 主按钮）。设置列表的条目、抽屉里的设置入口都不挂提示。
+- **更新说明**：tag message（→ notes）随清单下发；新版块默认显示前三行，点「展开」看全；剥掉 markdown 符号按行排，不引渲染库。
+- **状态字与按钮**：`检查更新` → `检查中…` → `已是最新` / `已是最新（暂无正式版）`；新版块 `新版本 x.y.z` + 主按钮 `下载更新` → `正在下载 42%` + `取消` → `校验中…` → `下载完成，正在打开安装器…` → 安装器回来 `已更新到 x.y.z` / `安装未完成 · 重试`；下载失败 `下载失败：具体原因` + `重试`（自动换下一个源）。半截包不续传。进度条沿用 onboarding 那套。
 
 ## 2. 引擎 rootfs 更新
 
@@ -45,12 +55,10 @@
 
 ## 未决
 
-1. 版本清单形式：release API（Gitee / GitHub / Gitea）还是静态 manifest JSON；Gitee 上只有 online 包（只挂 online，2027-01-01 约定），壳更新要看 online，offline 用户要更新时只能走 GitHub 或手动装。
+1. offline / online 两个包怎么处理跨包更新（Gitee 上只有 online；暂定更新一律下 online 包——壳已装 rootfs，不需要 payload，待确认后定 update.json 字段）。
 2. 引擎更新的数据方案：备份回填 vs 数据迁出 rootfs。
-3. 提示形态：关于页 / 设置页的更新提示长什么样。
-4. offline / online 两个包怎么处理跨包更新。
-5. 引擎首次下载的源顺序（Gitee → eventuath → GitHub）与更新源顺序（Gitee → GitHub → eventuath）要不要统一。
-6. Gitea（hub.eventuath.com）附件上限待核；Gitee 100M 口径已实测（见上），Gitee 总附件 1G 要按发版节奏盯（发版前算 payload + online 累计）。
+3. 引擎首次下载的源顺序（Gitee → eventuath → GitHub）与更新源顺序（Gitee → GitHub → eventuath）要不要统一。
+4. Gitea（hub.eventuath.com）附件上限待核；Gitee 100M 口径已实测（见上），Gitee 总附件 1G 要按发版节奏盯（发版前算 payload + online 累计）。
 
 ## 进度
 
