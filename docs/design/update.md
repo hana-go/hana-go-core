@@ -51,3 +51,7 @@
 4. offline / online 两个包怎么处理跨包更新。
 5. 引擎首次下载的源顺序（Gitee → eventuath → GitHub）与更新源顺序（Gitee → GitHub → eventuath）要不要统一。
 6. Gitea（hub.eventuath.com）附件上限待核；Gitee 100M 口径已实测（见上），Gitee 总附件 1G 要按发版节奏盯（发版前算 payload + online 累计）。
+
+## 进度
+
+progress（2027-01-01）：关于页（壳）新增「引擎版本」一行——引擎在跑时取 `server-info.json` 的 `version`（正在跑的），没在跑退回已装 rootfs 的 `opt/hana-server/package.json` 的 `version`（已装版本的权威），都没有显示「未知」；`port` 变化时重读（`EngineFiles.readRunningVersion` / `readInstalledVersion`，原 `readToken` 拆出共用的 `serverInfo`）。单测与编译通过；当时无设备连接，真机未验。
