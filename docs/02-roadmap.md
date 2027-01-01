@@ -58,6 +58,8 @@ progress（2026-12-20）：S2 内容区空白已定位并修复（Compose Androi
 
 progress（2026-12-31）：OPPO PEQM00 真机：初始化 v2 从零跑通；S2 卡片内容区空白复验通过（内嵌 + 全屏都出内容）；S1 审批条落地并验过同意/拒绝（S1 视为完成，断线重连真机未单独验）；新会话页（默认落地，照桌面）、抽屉式会话列表、越界规则（hana-style §7）落地。
 
+progress（2027-01-01）：修系统切深浅色崩——`configChanges` 补 `smallestScreenSize|screenLayout|uiMode`（未加 `density`）；`GeckoRuntime` 收成进程级单例（Activity 重建不再二次 create）；系统栏颜色改为跟主题走。`testOfflineDebugUnitTest` 通过；同日 OPPO PEQM00 真机复验通过（跟随系统切 uimode 不崩、pid 不变，横竖屏旋转也不重建）。
+
 验收：
 - [x] 会话列表、消息、工具调用卡、审批全部原生渲染（2026-12-31 真机；会话列表改抽屉式，默认落地为新会话页）
 - [ ] 长回复流式不掉帧（目标 60fps，滚动不重建整表）
