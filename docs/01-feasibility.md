@@ -40,7 +40,7 @@ Hana 的 `show_card` 输出是 HTML/SVG/完整文档，workbench 有文件预览
 
 Hana 处于 beta，一周数个版本（当前 1.5.118-beta）。服务端 API 与 PWA 资源都带版本号，硬编码路径会随版本失效。
 
-缓解：版本清单校验 + 显式兼容矩阵（App 版本串带 Hana 内核版本，ADR-0014）；引擎构建在 `hana-go-engine`（2026-12-19 建仓；CI `build-rootfs.yml` 从 `liliMozi/openhanako` 源码构建，手动触发首跑绿，定时未启）；当前 release 上的 rootfs 仍是 1.5.118-beta 手工产物，CI 产物（0.450.0 快照）待设备回归。
+缓解：版本清单校验 + 显式兼容矩阵（App 版本串带 Hana 内核版本，ADR-0014）；引擎构建在 `hana-go-engine`（2026-12-19 建仓；CI `build-rootfs.yml` 2027-01-01 起从官方 HanaAgent 安装包抽 server 树构建，1.6.74-beta 产物已真机验证，定时未启）；当前 release 上的 rootfs 仍是 1.5.118-beta 手工产物。
 
 ### R4 法律（中）
 

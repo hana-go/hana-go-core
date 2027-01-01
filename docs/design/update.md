@@ -47,7 +47,7 @@
 
 - **版本来源**：`opt/hana-server/package.json` 的 `version` 是新 rootfs 自带的、解压完就能读，作为新版的权威；`runtime/rootfs/root/.hanako/server-info.json` 的 `version` 是引擎启动（ready）之后才写的，用来确认引擎起来了并给「关于」页显示（两者应该一致）。现 1.5.118-beta。
 - **数据在 rootfs 里**：`runtime/rootfs/root/.hanako`（配置、会话、记忆、token）——换新 rootfs 不能直接删。两个方向：先把 `/root/.hanako` 备份出来、换完回填；或把数据目录迁出 rootfs、挂载进去（更干净，但现有安装要做一次迁移）。待定。
-- **发布链路**：engine CI 的 0.450.0 产物还没上 release（handoff「下一步」第 2 条「engine CI 产物回归」）；要先定引擎版挂哪个 tag、asset 怎么命名、版本清单与 sha256 放哪。
+- **发布链路**：engine CI 已改从官方安装包构建（`build-rootfs.yml`，输入 `hana_version`，见 `hana-go-engine/docs/pipeline.md`），2027-01-01 产出 1.6.74-beta payload 并在真机验证（见进度）；产物还在 Actions artifact，没上 `hana-go-app` 的 release，也还没定引擎版挂哪个 tag / asset 命名 / 版本清单放哪。
 - **流程**：停引擎（前台服务）→ 下载分卷并校验 → 解压（量级参考：全新安装从解压到 server-info 约 37 秒，含 PRoot 冷启动，见 `00-facts.md`）→ 换 rootfs（保数据）→ 重启 → 读 `server-info.json` 的 `version` 确认。UI 可复用 onboarding 的下载确认 / 等待进度组件（`InitUi.kt` 的 `DownloadConfirmScreen` / `WaitingScreen` 现在是 private，复用要改可见性）。
 
 ## 3. 应用 / 插件更新
@@ -62,6 +62,11 @@
 4. Gitea（hub.eventuath.com）附件上限待核；Gitee 100M 口径已实测（见上），Gitee 总附件 1G 要按发版节奏盯（发版前算 payload + online 累计）。
 
 ## 进度
+
+progress（2027-01-01 引擎 rootfs：CI 产物真机回归 + CI 改从官方安装包构建）：
+- 旧路（从 liliMozi/openhanako 源码 main 快照建 0.450.0）：真机把 1.5.118-beta rootfs 换成 0.450.0 payload（`.hanako` 回填）后启动被 `HANA_DATA_EPOCH_BLOCKED` 拦住（0.450.0 内核 epoch=1，数据 epoch=3）；把 data-epoch.json 临时降到 1 绕过，13 秒 ready、界面已连接，但公开 main 停在 2026-10-11 的 0.450.0 快照，比 1.5.118-beta 旧，不能当更新目标 → 弃用源码路径，rootfs 换回 1.5.118-beta。
+- 新路（`build-rootfs.yml` 改从官方 release 的 `HanaAgent-<ver>-Linux-amd64.deb` 抽 seed 的 server-app，`npm ci --os=linux --cpu=arm64` 重装依赖 + better-sqlite3 node-v137 预编译）：run 53143020475 全绿（1m42s）→ payload 252,528,313 B（sha256 fce6b2bf…3c29）。真机（OPPO PEQM00）：在 1.5.118-beta 的 `.hanako`（epoch 3）上换入 1.6.74-beta，13 秒 ready，dataVersion 81→94 迁移跑完，epoch 仍 3，server-info version=1.6.74-beta，界面已连接；原 rootfs 留底 `rootfs.1.5.118-beta`。
+- 发现：1.6.74-beta 的 `/api/agents` 默认列表不再含 subagent pool 的 Artisan / Explorer（需 `includeSubagentPool: true`），0.6.0 壳的 agent 三选一只剩 Hanako，壳要跟进。
 
 progress（2027-01-01 真机验证，0.5.0 → 0.6.0，OPPO PEQM00）：0.5.0 的关于页（先行版）自动查到新版本 0.6.0 → 下载更新（正在下载 0% → …，Gitee 源）→ 校验 → 系统安装器弹出（adb 仍然点不动 ColorOS 的「安装」）→ 返回键退出 → 关于页显示「安装未完成 · 重试」→ 用应用缓存里同一个包 `pm install -r` → 启动 0.6.0：关于页显示「已更新到 0.6.0-alpha-1.5.118-beta」（静默刷新没把它顶掉）、应用版本 `0.6.0-alpha-1.5.118-beta · 先行版`；历史版本 5 条（0.6.0 置顶，说明来自新 tag 的 tag message）。CI 的 update.json / history 维护在真实发版里跑通（beta→6、history 6,5,4,3,2）。设置「我与助手」两页 / 自动保存底部提示 / 下拉浮层同一版本真机验过；`PUT /api/config {"user":{"name":…}}` 验证是合并不是整体替换。
 
