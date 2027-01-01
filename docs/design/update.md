@@ -63,6 +63,8 @@
 
 ## 进度
 
+progress（2027-01-01 真机验证，0.5.0 → 0.6.0，OPPO PEQM00）：0.5.0 的关于页（先行版）自动查到新版本 0.6.0 → 下载更新（正在下载 0% → …，Gitee 源）→ 校验 → 系统安装器弹出（adb 仍然点不动 ColorOS 的「安装」）→ 返回键退出 → 关于页显示「安装未完成 · 重试」→ 用应用缓存里同一个包 `pm install -r` → 启动 0.6.0：关于页显示「已更新到 0.6.0-alpha-1.5.118-beta」（静默刷新没把它顶掉）、应用版本 `0.6.0-alpha-1.5.118-beta · 先行版`；历史版本 5 条（0.6.0 置顶，说明来自新 tag 的 tag message）。CI 的 update.json / history 维护在真实发版里跑通（beta→6、history 6,5,4,3,2）。设置「我与助手」两页 / 自动保存底部提示 / 下拉浮层同一版本真机验过；`PUT /api/config {"user":{"name":…}}` 验证是合并不是整体替换。
+
 progress（2027-01-01 真机验证，OPPO PEQM00 / Android 13，重装 0.4.0 online 包 → 初始化 v2 从零走通）：关于页应用版本挂「· 先行版」、引擎版本 1.5.118-beta、渠道切换正常（稳定版默认显示「已是最新（暂无正式版）」，切先行版→「已是最新」，切换瞬间「检查中…」）。发 `v0.5.0-alpha-1.5.118-beta`（annotated tag）后 CI 写出 `update.json`；手机切先行版→新版块（新版本 + 先行版标签 + 说明三条可展开 + 下载更新）；点下载更新 → 正在下载 x%（Gitee 源，103MB 约 40s）→ 未授「安装未知应用」→ 「需要允许安装未知应用」+ 跳系统设置（toggle 打开后回关于页点「重试」→ 系统安装器弹出，显示版本 0.5.0-alpha… / 98.6 MB）。ColorOS 安装器的「安装」按钮 `adb input tap` 点不动（系统界面不吃注入），用 `pm install -r` 代劳 → 覆盖安装成功、数据保留（引擎端口 26791 不变）、关于页显示 0.5.0-alpha… · 先行版 + 「已是最新」。**已更新到 x.y.z 未在真机看到**：升级后 `init` 设了 Installed，但进关于页的静默刷新把它顶成「已是最新」；已改成 quiet 刷新保留 Installed（待下版验证）。
 
 progress（2027-01-01）：壳 APK 自更新客户端与 CI 落码（未真机、未实跑 CI）。新增 `UpdateCenter.kt`（`UpdateChannel` / `UpdateInfo` / `UpdateState` 十个状态 / `AppUpdate` 单例：init、冷启动 24h 节流预取、`checkNow(quiet)`、切渠道重查、流式下载 + sha256 校验 + 可取消、FileProvider 拉起系统安装器、ON_RESUME 结算已安装/未安装）；关于页加「更新渠道」两选与状态区；`AndroidManifest` 加 `REQUEST_INSTALL_PACKAGES` 与 FileProvider；`InitPrefs` 加渠道/上次检查/预取缓存/待安装记录；单测 `UpdateLogicTest`。CI：`build-apk.yml` 发 release 时正文取 annotated tag message、生成 `update.json` 并 `[skip ci]` 推回 main（正式版同时写 stable/beta，幂等）。**未做**：进度条（只写百分比文字）、真机验证、首次真实发版验证 CI 链路。
