@@ -66,7 +66,7 @@
 progress（2027-01-01 引擎 rootfs：CI 产物真机回归 + CI 改从官方安装包构建）：
 - 旧路（从 liliMozi/openhanako 源码 main 快照建 0.450.0）：真机把 1.5.118-beta rootfs 换成 0.450.0 payload（`.hanako` 回填）后启动被 `HANA_DATA_EPOCH_BLOCKED` 拦住（0.450.0 内核 epoch=1，数据 epoch=3）；把 data-epoch.json 临时降到 1 绕过，13 秒 ready、界面已连接，但公开 main 停在 2026-10-11 的 0.450.0 快照，比 1.5.118-beta 旧，不能当更新目标 → 弃用源码路径，rootfs 换回 1.5.118-beta。
 - 新路（`build-rootfs.yml` 改从官方 release 的 `HanaAgent-<ver>-Linux-amd64.deb` 抽 seed 的 server-app，`npm ci --os=linux --cpu=arm64` 重装依赖 + better-sqlite3 node-v137 预编译）：run 53143020475 全绿（1m42s）→ payload 252,528,313 B（sha256 fce6b2bf…3c29）。真机（OPPO PEQM00）：在 1.5.118-beta 的 `.hanako`（epoch 3）上换入 1.6.74-beta，13 秒 ready，dataVersion 81→94 迁移跑完，epoch 仍 3，server-info version=1.6.74-beta，界面已连接；原 rootfs 留底 `rootfs.1.5.118-beta`。
-- 发现：1.6.74-beta 的 `/api/agents` 默认列表不再含 subagent pool 的 Artisan / Explorer（需 `includeSubagentPool: true`），0.6.0 壳的 agent 三选一只剩 Hanako，壳要跟进。
+- 发现：1.6.74-beta 的 `/api/agents` 默认列表不再含 subagent pool 的 Artisan / Explorer（需 `includeSubagentPool: true`），0.6.0 壳的 agent 三选一只剩 Hanako。**已跟**（同日）：`HanaClient.listAgents()` 请求加 `&includeSubagentPool=1`；在本机装 1.6.74-beta 引擎的手机上重编 online debug 验证，新会话页恢复「手工 / 探索 / Hanako」三个按钮。
 
 progress（2027-01-01 真机验证，0.5.0 → 0.6.0，OPPO PEQM00）：0.5.0 的关于页（先行版）自动查到新版本 0.6.0 → 下载更新（正在下载 0% → …，Gitee 源）→ 校验 → 系统安装器弹出（adb 仍然点不动 ColorOS 的「安装」）→ 返回键退出 → 关于页显示「安装未完成 · 重试」→ 用应用缓存里同一个包 `pm install -r` → 启动 0.6.0：关于页显示「已更新到 0.6.0-alpha-1.5.118-beta」（静默刷新没把它顶掉）、应用版本 `0.6.0-alpha-1.5.118-beta · 先行版`；历史版本 5 条（0.6.0 置顶，说明来自新 tag 的 tag message）。CI 的 update.json / history 维护在真实发版里跑通（beta→6、history 6,5,4,3,2）。设置「我与助手」两页 / 自动保存底部提示 / 下拉浮层同一版本真机验过；`PUT /api/config {"user":{"name":…}}` 验证是合并不是整体替换。
 
