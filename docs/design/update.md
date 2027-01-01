@@ -15,7 +15,12 @@
 现状：壳里没有检查 / 下载 / 安装代码，靠 `adb install` 或手动传 APK。
 
 - **版本比较**：`versionCode`（当前 4）；`versionName` 按 ADR-0014 带适配引擎版本（0.4.0-alpha-1.5.118-beta）。
-- **前提：固定签名**。仓库里没有 `signingConfigs` / keystore（全仓 grep 零命中），现在走的是 AGP 默认 debug 签名——本机用本机的 debug keystore，GitHub 托管 runner 每次运行自己生成一个新的。后果：本机打的包和 CI 打的包不能互相覆盖，两次 CI 构建之间也不能覆盖。**壳更新之前必须先固定一个签名**（正式 keystore），否则下载来的 APK 覆盖安装会被系统拒绝（签名不一致）。
+- **前提：固定签名（2027-01-01 已落地）**。原先走 AGP 默认 debug 签名（本机一份、GitHub 托管 runner 每次运行新建一份），本机与 CI 的包不能互相覆盖，壳更新无从谈起。现在的做法：
+  - keystore：PKCS12、RSA 4096、alias `hanago`、有效期 30 年，生成日期 2027-01-01；证书 SHA-256 指纹 `92:C7:CC:C2:A9:8B:69:59:DA:77:BC:5A:AD:C6:C7:07:BF:23:F5:2B:1F:B1:1C:FB:AB:88:19:5C:65:AA:90:0D`（公开信息，APK 里本来就有）。keystore 本体与口令在 `%USERPROFILE%\.hanako\secrets\`：`hanago-release.jks` + `hanago-signing.txt`（storeFile / storeType / storePassword / keyAlias / keyPassword / certSha256），**不进仓库**；丢了就再也发不出能覆盖安装的更新，要备份；换机时把这两个文件原样拷到新机的同一位置。
+  - `app/build.gradle.kts`：`buildTypes.debug` 改挂 `signingConfigs.release`（两个 flavor 都走它）。凭据优先读环境变量 `HANAGO_KEYSTORE_PATH` / `HANAGO_KEYSTORE_PASSWORD` / `HANAGO_KEY_ALIAS` / `HANAGO_KEY_PASSWORD`，其次读仓库根 `keystore.properties`（本机用，已 gitignore）；两边都没有就回退 AGP 默认 debug 签名并打警告。
+  - GitHub Actions：`.github/workflows/build-apk.yml` 从 Actions secrets 还原 keystore（`HANAGO_KEYSTORE_BASE64` + 上面三个密码/别名），打完包用 `apksigner verify --print-certs` 校验证书指纹，对不上直接 fail。
+  - Gitee Go 流水线没有注入密钥（其变量是明文），产物仍是默认 debug 签名，只作编译验证用，不能当发布包。
+  - 代价：固定签名之前发过的包（`v0.1.0-m1` … `v0.4.0-alpha-1.5.118-beta`）都是临时 debug 签名，**不能覆盖安装新包**，得先卸载（应用数据连同引擎和 `/root/.hanako` 会一起清掉）。之后所有构建（本机 / CI）签名一致，可互相覆盖。
 - **更新源**：release 资产（APK + `.sha256`）。约束：
   - online 包约 103 MB（本机构建在 103–104 MB 之间漂）。**2027-01-01 实测**：Gitee 单附件上限按 100 MiB 口径，103,322,392 B 的 online 能传；458,113,003 B 的 offline 报「文件大小已超出限制：100 MB」。Gitee 还有单仓库附件总量 1 GB 的硬限制（`v0.1.0-m1` 的 payload 四卷占 356 MB，2027-01-01 起 Gitee 只多挂一个 online 包 ≈103 MB，发版前要算额度，不够先清旧 release 附件）。
   - self-hosted Gitea（`hub.eventuath.com`）的附件上限受它自己的 `app.ini` 控制，没核过，待定。
@@ -43,6 +48,6 @@
 1. 版本清单形式：release API（Gitee / GitHub / Gitea）还是静态 manifest JSON；Gitee 上只有 online 包（只挂 online，2027-01-01 约定），壳更新要看 online，offline 用户要更新时只能走 GitHub 或手动装。
 2. 引擎更新的数据方案：备份回填 vs 数据迁出 rootfs。
 3. 提示形态：关于页 / 设置页的更新提示长什么样。
-4. offline / online 两个包怎么处理跨包更新；**固定签名（正式 keystore）**。
+4. offline / online 两个包怎么处理跨包更新。
 5. 引擎首次下载的源顺序（Gitee → eventuath → GitHub）与更新源顺序（Gitee → GitHub → eventuath）要不要统一。
 6. Gitea（hub.eventuath.com）附件上限待核；Gitee 100M 口径已实测（见上），Gitee 总附件 1G 要按发版节奏盯（发版前算 payload + online 累计）。
