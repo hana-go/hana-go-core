@@ -72,6 +72,7 @@ progress（2027-01-02 0.7.0 → 0.7.1：真机验引擎更新时发现「停引�
 - 0.7.2（versionCode 11）再试：仍是「20 秒超时」——OPPO 内核没开 `/proc/<pid>/task/<tid>/children`，`childPids()` 读不到东西。0.7.3（versionCode 12）：停引擎改成逐个扫 `/proc` 下各进程 `stat` 看 `ppid` 找 proot 的子进程（node），信号改用 `android.system.Os.kill(SIGTERM)`。坑：Kotlin 块注释嵌套，注释里写 `/proc` + `/ * /` 会被当成嵌套注释开头、编译报 unclosed comment。
 - **0.7.3 真机验收通过**（OPPO PEQM00，2027-01-02 15:43）：关于页「新引擎 1.6.74-beta」（这次清单从 Gitee 拉到）→ 更新引擎 → 确认更新（缓存命中，校验不重下）→ 「正在准备引擎 63%…89%」→「正在启动引擎」→ 主界面「已连接」，全程 ~30 秒；`rootfs/opt/hana-server/package.json` 与 `server-info.json` 的 `version` = 1.6.74-beta；`rootfs.old` / `keep` / `rootfs.prev` 均已不在；`.hanako` 原有的 `agents`、`models.json`、`data-epoch.json` 等原目录都在（引擎跑起来后文件数从 371 涨到 3648，新版生成的新目录也在）；关于页显示「引擎已更新到 1.6.74-beta」。验后 USB 掉线过，adb reconnect 后正常。
 - Gitee 配额：传 0.7.3 online 包时回 400「文件大小已超出仓库附件配额：1 GB」→ 按 RELEASING 的规矩删了 v0.4.0、v0.5.0 的 online APK 附件（共 ~206 MB）腾位后上传成功（附件 id 4500142 / 4502776）。
+- **新发现（2027-01-02 17:22，未查）**：引擎更到 1.6.74-beta 后，在壳里发消息报「新建会话失败：HTTP 409 /api/sessions/new: 没有可用的模型，请先在设置中配置 API key 和模型（no_available_model）」。`.hanako/models.json` 还在（23 KB，15:45 改过），但 `models-store.json` 是 `{}`（01-01 18:22）。疑似 1.6.74 从新的 model store 读而旧数据没迁过去（或迁移需要触发）。下一步：看 1.6.74 的引擎日志 / models 迁移逻辑。
 - 过程中也验了：Gitee 新 token 可用后，三仓 main（含 tags）强推到 Gitee（Gitee 侧历史 SHA 与 GitHub 不同，需强推）、建了 Gitee release `v0.7.1`（online 包 103,551,744 B + sha256），`update.json` / `engine.json` 在 Gitee 上已可读（200）。
 
 progress（2027-01-02 引擎 rootfs 更新落码（壳侧 + 引擎 CI），未真机、未推）
