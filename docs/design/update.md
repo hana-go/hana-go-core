@@ -57,11 +57,19 @@
 ## 未决
 
 1. offline / online 两个包怎么处理跨包更新（Gitee 上只有 online；暂定更新一律下 online 包——壳已装 rootfs，不需要 payload，待确认后定 update.json 字段）。
-2. 引擎更新的数据方案：备份回填 vs 数据迁出 rootfs。
-3. 引擎首次下载的源顺序（Gitee → eventuath → GitHub）与更新源顺序（Gitee → GitHub → eventuath）要不要统一。
-4. Gitea（hub.eventuath.com）附件上限待核；Gitee 100M 口径已实测（见上），Gitee 总附件 1G 要按发版节奏盯（发版前算 payload + online 累计）。
+2. ~~引擎更新的数据方案：备份回填 vs 数据迁出 rootfs。~~ 2027-01-02 选「搬出再放回」：`/root/.hanako` 与 `/root/OH-WorkSpace` 同盘 rename 到 `files/runtime/keep/`，换完 rootfs 再 rename 回去；不拷贝、不动其它目录。
+3. 引擎首次下载的源顺序（Gitee → eventuath → GitHub）与更新源顺序（Gitee → GitHub → eventuath）要不要统一。（引擎更新已按更新源顺序落码，Gitee 暂无 rootfs 附件，实际第一路是 GitHub）
+4. Gitea（hub.eventuath.com）附件上限待核；Gitee 100M 口径已实测（见上），Gitee 总附件 1G 要按发版节奏盯（发版前算 payload + online 累计）。引擎 rootfs（1.6.74-beta 252 MB）放不进 Gitee 现在的额度，暂只放 GitHub + Gitea。
 
 ## 进度
+
+progress（2027-01-02 引擎 rootfs 更新落码（壳侧 + 引擎 CI），未真机、未推）
+
+- **壳侧**：新 `EngineUpdate.kt`，关于页在应用更新栏下多一栏「引擎更新」（装了引擎才显示）。清单是 `hana-go-engine` 仓 main 的静态 `engine.json`：`version` / `tag` / `sha256` / `size` / `notes` / `mirrors`（每项是一组按序拼接的分卷 URL）；清单源 Gitee → GitHub → Gitea（与壳更新同）；冷启动 24h 节流预取 + 进关于页自动查；「更新引擎」→ 二次确认「确认更新」→ 下载（可取消、中断重试缓存命中不重下）→ sha256 校验 → 停引擎（`stopService`，20 秒内等 `EngineHost.exitedAt` 确认 proot 已退）→ `RuntimeInstaller.replaceRootfs` → 重启引擎 → 轮询 `server-info.json` 的 `version` 对上才算完成（180 秒上限，错误态快返）。
+- **换 rootfs**：解包到 `base/ubuntu`（失败不动旧 rootfs）→ 旧 rootfs 的 `root/.hanako`、`root/OH-WorkSpace` rename 到 `base/keep/` → 旧 rootfs 改名 `rootfs.old`、`ubuntu` 改名 `rootfs` → 数据放回 → 旧 rootfs 改名为 `rootfs.prev` 先留着（新引擎版本对上了才 `dropPreviousRootfs` 删，失败时还留着旧的一份）→ 校新 rootfs 的 `package.json` 版本与清单一致。中途被杀由 `RuntimeInstaller.recoverAfterInterruptedReplace`（`HanaEngineService.boot` 开头调）把旧的放回 / 把数据放回；回滚失败时保留现场报错，不删 `rootfs.old` / `keep`。审查（hana-artisan）后补：`checkNow` 结果不覆盖下载/换入/重启中的状态、取消只在下载阶段且校验/改名后再校 token、`ProotLauncher.stop()` 返回是否有进程（服务在 proot 启动前被停也写 `exitedAt`）、失败后只在确认停过引擎时才重启（否则置 ERROR 交界面「重试」）。
+- **引擎 CI**：`build-rootfs.yml` 增 `publish`（默认 true）与 `notes` 输入：发 GitHub release `v<hana_version>`（`rootfs-arm64.payload` + `.sha256`）并写 `engine.json` 回 main（`[skip ci]`，与旧文件一致就不提交）；`permissions` 改 `contents: write`。`mirrors` 列两路：GitHub release，与 Gitea 镜像仓 `hub.eventuath.com/shijibushiji/hana-go-engine` 同 tag release（这一路要手工传同一文件，未传时 404 自动换源）。Gitee 额度放不下 rootfs，不列。
+- **单测**：`EngineUpdateLogicTest`（5 例：清单解析 / 非法清单 / mirrors 校验 / 版本三段比较 / 可更新判定）通过；`:app:testOfflineDebugUnitTest` 全绿。
+- **未做 / 未验**：真机（1.5.118 → 1.6.74 换入：数据完整、迁移 81→94、重启耗时）；Gitea 镜像上传；重跑引擎 CI 实际产出 `engine.json`；app CI 的 offline payload 仍取 `v0.1.0-m1` 的 1.5.118（未切到引擎 release）；版本号未 bump（仍是 0.6.2 / versionCode 8）。
 
 progress（2027-01-01 0.6.1 → 0.6.2：agent 列表的误改与回退）：0.6.1（versionCode 7）把 `HanaClient.listAgents()` 的请求加了 `&includeSubagentPool=1` 恢复三个按钮，当天补审查（hana-artisan）查出方向错了：1.6.74-beta 的 subagent pool 成员（Artisan / Explorer）不能领新会话，服务端 `assertCanCreateMainSession` 抛 409 `code_pool_primary_session_forbidden`（bundle 里核过），默认列表只给 Hanako 是有意设计。0.6.2（versionCode 8）回退成 `?fresh=1`：1.6.74-beta 只剩 Hanako（对的），1.5.118-beta 仍然三个；0.6.1 保留不撤。
 
