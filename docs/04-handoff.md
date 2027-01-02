@@ -50,8 +50,8 @@ hana-go\                             容器，不是仓库
 - GitHub：凭据在工作区外本地 secrets 目录的 `github_token.txt`（账号 ji-or-ji）；访问走本机 FastGithub，`curl` 已配 `--ssl-no-revoke`，`web_fetch` 读不了 GitHub，用 `curl`。组织 **`hana-go`**，公开仓库 `hana-go/hana-go-core`、`hana-go/hana-go-app`、`hana-go/hana-go-engine`，默认分支 `main`；CI：app 仓 `.github/workflows/build-apk.yml`（ubuntu-24.04 runner，从 release `v0.1.0-m1` 的 asset 取 `rootfs-arm64.payload` 再打 debug APK）；engine 仓 `.github/workflows/build-rootfs.yml`（ubuntu-24.04-arm，`workflow_dispatch`，从 openhanako 源码构建并打 rootfs）。
 - 本地 `app/src/offline/assets/runtime/rootfs.payload` 现在是 arm64 的 1.5.118-beta 那份（355,964,878 B，gitignore，= `_lab\arm64\rootfs-arm64.payload`）。x86_64 切换要手改 `build.gradle.kts` 两行（abiFilters + geckoview 依赖）并换 payload，未做成 gradle 属性。
 - 签名（2027-01-01 起固定发布密钥）：keystore 在 `%USERPROFILE%\.hanako\secrets\`（`hanago-release.jks` 与 `hanago-signing.txt`，PKCS12 / RSA 4096 / alias `hanago`，证书 SHA-256 `92:C7:CC:…:90:0D`），不入仓库，丢了就再也发不了能覆盖安装的更新，要备份；换机时两文件原样拷到新机同一位置。本机构建读仓库根 `keystore.properties`（gitignore），GitHub Actions 靠 secrets `HANAGO_KEYSTORE_BASE64` / `HANAGO_KEYSTORE_PASSWORD` / `HANAGO_KEY_ALIAS` / `HANAGO_KEY_PASSWORD`；workflow 打完包用 `apksigner` 校指纹。固定签名之前的包（到 `v0.4.0`）不能覆盖安装，需卸载重装。详见 `design/update.md` §1。Gitee Go 流水线没有签名密钥，产物只作编译验证。
-- 版本：`versionName = 0.7.0-alpha-1.5.118-beta`（ADR-0014），`versionCode = 9`。
-- 先行版：最新 `v0.7.0-alpha-1.5.118-beta`（GitHub prerelease，CI 自动出 offline / online 两个 APK + `.sha256`）；上一版 `v0.6.2`（1.6.74 下 agent 列表回退）/ `v0.6.1` / `v0.6.0`（设置「我与助手」两页）/ `v0.5.0`（壳自更新 + 固定签名）；发版按 `hana-go-app/RELEASING.md`（推 `v*` tag 触发 CI 自动出资产，release 正文与 `update.json` 的 notes 同取自 annotated tag message）。
+- 版本：`versionName = 0.7.1-alpha-1.5.118-beta`（ADR-0014），`versionCode = 10`。
+- 先行版：最新 `v0.7.1-alpha-1.5.118-beta`（GitHub prerelease，CI 自动出 offline / online 两个 APK + `.sha256`）；上一版 `v0.7.0`（引擎更新）/ `v0.6.2`（1.6.74 下 agent 列表回退）/ `v0.6.0`（设置「我与助手」两页）/ `v0.5.0`（壳自更新 + 固定签名）；发版按 `hana-go-app/RELEASING.md`（推 `v*` tag 触发 CI 自动出资产，release 正文与 `update.json` 的 notes 同取自 annotated tag message）。
 
 ## 未验证 / 已知缺口（当作假设）
 

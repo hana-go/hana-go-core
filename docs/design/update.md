@@ -63,6 +63,12 @@
 
 ## 进度
 
+progress（2027-01-02 0.7.0 → 0.7.1：真机验引擎更新时发现「停引擎崩 app」）
+
+- 0.7.0 发布（tag `v0.7.0-alpha-1.5.118-beta`，versionCode 9）：app CI 出 offline/online 双包、`update.json` 写回 main；engine CI 发 GitHub release `v1.6.74-beta`（payload 252,533,124 B）并写回 `engine.json`；Gitea 镜像 3 卷手工上传（`hub.eventuath.com` 在 Cloudflare 后面，单次上传超 100 MB 被 413，要切 ≤100 MB 的 3 卷）；Gitee 镜像未同步（`engine.json` 404）、gitee token 已失效（401）。
+- 真机（OPPO PEQM00，WiFi）手测：先把 rootfs 手动换回 1.5.118（原留底 `rootfs.1.5.118-beta`）；因为 Gitee/Gitea 的 `engine.json` 还没镜像、手机到 `raw.githubusercontent.com` 不通（浏览器卡加载），测试时往 SharedPreferences `hana_init` 注入 `engine_update_prefetch` 缓存。关于页出现「新引擎 1.6.74-beta」，更新引擎 → 确认更新 → 取消下载有效（`.part` 删掉）；再点更新，GitHub 源只有 23 KB/s（Gitea 约 1.3 MB/s），清单 mirrors 改成 Gitea 在前；下完 252,533,124 B 校验通过 → **停引擎时 app 进程崩**。
+- 根因：`ProotLauncher.stop()` 的 `process.destroy()` 打断 stdout/stderr 读线程的阻塞读（`InterruptedIOException: read interrupted`），线程里未捕获 → FATAL，整个进程被杀。修：两个读线程加 try/catch 收尾异常（`ProotLauncher.kt`）。0.7.1（versionCode 10）修并重发；payload 还在 cache，重试走缓存命中不重下。
+
 progress（2027-01-02 引擎 rootfs 更新落码（壳侧 + 引擎 CI），未真机、未推）
 
 - **壳侧**：新 `EngineUpdate.kt`，关于页在应用更新栏下多一栏「引擎更新」（装了引擎才显示）。清单是 `hana-go-engine` 仓 main 的静态 `engine.json`：`version` / `tag` / `sha256` / `size` / `notes` / `mirrors`（每项是一组按序拼接的分卷 URL）；清单源 Gitee → GitHub → Gitea（与壳更新同）；冷启动 24h 节流预取 + 进关于页自动查；「更新引擎」→ 二次确认「确认更新」→ 下载（可取消、中断重试缓存命中不重下）→ sha256 校验 → 停引擎（`stopService`，20 秒内等 `EngineHost.exitedAt` 确认 proot 已退）→ `RuntimeInstaller.replaceRootfs` → 重启引擎 → 轮询 `server-info.json` 的 `version` 对上才算完成（180 秒上限，错误态快返）。
